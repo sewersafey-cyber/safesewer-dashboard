@@ -16,6 +16,12 @@ npm run build      # writes a plain static site to ./out
 npx serve out      # preview it
 ```
 
+## Login and roles
+- Everyone signs in at `/login/`. Staff roles: **admin** and **supervisor** (same rights on the dashboard). Cleaners (workers) use the mobile app and cannot sign in here.
+- Live backend: the first admin is `admin`, with the password set by `ADMIN_PASSWORD` on the backend server.
+- Built-in simulator: demo accounts `admin / admin123` and `supervisor / super123` (simulator only).
+- The token is kept in the browser and sent as `Authorization: Bearer …`. If the server says 401, the site logs out and returns to the login page. **The server enforces the roles.** Hiding buttons in the website is not security.
+
 ## Data source
 - **Live backend** (default): `https://safesewer-backend-one8.onrender.com/api/v1`. Change it with the `NEXT_PUBLIC_API_BASE` environment variable at build time, or add `?api=<url>` to the page address once.
   It is a free server that sleeps after 15 minutes idle. Open the site about a minute before recording. The top bar shows "backend not answering yet… retrying" while it wakes.

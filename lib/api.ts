@@ -2,9 +2,10 @@
 // Choice is kept in the browser (localStorage). URL ?source=sim or ?source=live, or ?api=<url>, override it.
 import { DEFAULT_API_BASE } from "./config";
 import { createMock } from "./mock-api";
+import { clearSession, getToken } from "./auth";
 
 export type Source = "live" | "sim";
-let mock: { handle: (m: string, p: string, b?: any) => Promise<any> } | null = null;
+let mock: { handle: (m: string, p: string, b?: any, t?: string | null) => Promise<any> } | null = null;
 
 export function readSource(): { source: Source; base: string } {
   if (typeof window === "undefined") return { source: "live", base: DEFAULT_API_BASE };
@@ -21,21 +22,39 @@ export function readSource(): { source: Source; base: string } {
 
 export function setSource(s: Source) {
   localStorage.setItem("ss_source", s);
+  clearSession(); // a login belongs to one data source
   window.location.reload();
+}
+
+export class ApiError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
+
+function onUnauthorized() {
+  clearSession();
+  if (!window.location.pathname.startsWith("/login")) window.location.href = "/login/";
 }
 
 export function makeApi(source: Source, base: string) {
   async function call(method: string, path: string, body?: any) {
+    const token = getToken();
+    const isLogin = path.startsWith("/auth/admin/login");
     if (source === "sim") {
       if (!mock) mock = createMock();
-      return mock.handle(method, path, body);
+      try { return await mock.handle(method, path, body, token); }
+      catch (e: any) {
+        if (e.status === 401 && !isLogin) onUnauthorized();
+        throw new ApiError(e.status || 500, e.message);
+      }
     }
-    const res = await fetch(base + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) throw new Error(`${method} ${path} -> HTTP ${res.status}`);
+    const headers: Record<string, string> = {};
+    if (body) headers["Content-Type"] = "application/json";
+    if (token) headers["Authorization"] = "Bearer " + token;
+    const res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401 && !isLogin) onUnauthorized();
+    if (!res.ok) {
+      let msg = `${method} ${path} -> HTTP ${res.status}`;
+      try { const j = await res.json(); if (j && j.detail && typeof j.detail === "string") msg = j.detail; } catch {}
+      throw new ApiError(res.status, res.status === 403 ? "You don't have permission for this." : msg);
+    }
     return res.json();
   }
   return {

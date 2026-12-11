@@ -1,13 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useApp, usePoll } from "@/components/AppContext";
+import { isStaff } from "@/lib/auth";
 import { Loading, alertText, fmtT, statusLabel, SAFETY } from "@/components/ui";
 import { HOUR, allSuggestions, exportCsv } from "@/lib/helpers";
 
 export default function Reports() {
-  const { api, toast } = useApp();
+  const { api, toast, user } = useApp();
+  const staff = isStaff(user);
   const list = usePoll((a) => a.get("/manholes"), [], { live: false });
-  const audit = usePoll((a) => a.get("/audit"));
+  const audit = usePoll((a) => (staff ? a.get("/audit") : Promise.resolve(null)));
   const [mh, setMh] = useState("");
   const [hours, setHours] = useState(24);
   const [report, setReport] = useState<any>(null);
@@ -38,7 +40,7 @@ export default function Reports() {
           </div>
         </div>
         <div className="card" style={{ marginTop: 14 }}><h2>Audit trail</h2>
-          {!audit.data ? <Loading error={audit.error} /> : (
+          {!staff ? <p className="muted">Only staff can see the audit trail.</p> : !audit.data ? <Loading error={audit.error} /> : (
             <table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
               <tbody>{audit.data.slice(0, 100).map((x: any, i: number) => (
                 <tr key={i}><td className="small">{fmtT(x.ts)}</td><td>{x.actor}</td><td>{x.action}</td><td>{x.target}</td>

@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { isStaff } from "@/lib/auth";
 import { useApp, usePoll } from "./AppContext";
 import { setSource } from "@/lib/api";
 import { fmtHM, fmtT, SimTag } from "./ui";
@@ -14,8 +16,19 @@ const NAV: [string, string][] = [
 const SCEN_TARGET: Record<string, string> = { blockage: "MH-PN-002", gas_rise: "MH-PN-001" };
 
 export default function Shell({ children }: { children: React.ReactNode }) {
-  const { api, refresh, toast } = useApp();
+  const { user } = useApp();
   const path = usePathname() || "/";
+  const router = useRouter();
+  const onLogin = path.startsWith("/login");
+  useEffect(() => { if (!user && !onLogin) router.replace("/login/"); }, [user, onLogin, router]);
+  if (onLogin) return <>{children}</>;
+  if (!user) return <p className="muted" style={{ padding: 20 }}>Redirecting to login…</p>;
+  return <LoggedIn path={path}>{children}</LoggedIn>;
+}
+
+function LoggedIn({ children, path }: { children: React.ReactNode; path: string }) {
+  const { api, refresh, toast, user, logout } = useApp();
+  const staff = isStaff(user);
   const [clock, setClock] = useState("");
   const [scen, setScen] = useState("normal");
   useEffect(() => { const id = setInterval(() => setClock(new Date().toLocaleString("en-IN", { hour12: false })), 1000); return () => clearInterval(id); }, []);
@@ -51,9 +64,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {isSim ? <span className="badge sim">BUILT-IN SIMULATOR</span> : <span className="badge live-api">LIVE BACKEND</span>}
         <span className="badge sim">SIMULATED DATA</span>
         <span className="muted small">{clock}</span>
-        <span className={"live" + (status.error ? " err" : "")}>
+        <span className={"live" + (status.error ? " err" : "")} style={{ marginLeft: "auto" }}>
           {status.error ? (isSim ? "● problem: " + status.error : "● backend not answering yet (a sleeping free server can take about 1 minute to wake). Retrying…") : s ? "● live (updates every 5 s)" : "● connecting…"}
         </span>
+        <span className="small">👤 {user.name} <span className="muted">({user.role})</span></span>
+        <button className="btn small ghost" style={{ color: "#fff", borderColor: "#7f93ad" }} onClick={logout}>Log out</button>
       </header>
       {s && s.em.length > 0 && (
         <div className="sos">
@@ -70,7 +85,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               {href === "/alerts/" && s && s.open.length > 0 && <span className="pill">{s.open.length}</span>}
             </Link>
           ))}
-          <div className="demo-box">
+          {staff && <div className="demo-box">
             <div className="small strong">Data source</div>
             <select value={api.source} onChange={(e) => setSource(e.target.value as any)}>
               <option value="live">Live backend (online)</option>
@@ -93,7 +108,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 {s.sim.target ? ` (${s.sim.target})` : ""}
               </div>
             )}
-          </div>
+          </div>}
         </nav>
         <main>{children}</main>
       </div>
