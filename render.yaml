@@ -1,0 +1,14 @@
+# Render Blueprint: free static site for the SafeSewer admin dashboard.
+services:
+  - type: web
+    name: safesewer-dashboard
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: out
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE
+        value: https://safesewer-backend-one8.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /manhole
+        destination: /manhole/index.html
