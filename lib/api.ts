@@ -34,6 +34,21 @@ function onUnauthorized() {
 }
 
 export function makeApi(source: Source, base: string) {
+  // Downloads need the login token, so a plain <a href> link would get a 401.
+  async function download(path: string, filename: string) {
+    const token = getToken();
+    const res = await fetch(base + path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+    if (res.status === 401) onUnauthorized();
+    if (!res.ok) throw new ApiError(res.status, res.status === 403 ? "You don't have permission for this." : `Download failed (HTTP ${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   async function call(method: string, path: string, body?: any) {
     const token = getToken();
     const isLogin = path.startsWith("/auth/admin/login");
@@ -62,7 +77,7 @@ export function makeApi(source: Source, base: string) {
     base,
     get: (p: string) => call("GET", p),
     post: (p: string, b?: any) => call("POST", p, b || {}),
-    href: (p: string) => (source === "sim" ? null : base + p),
+    download,
   };
 }
 export type Api = ReturnType<typeof makeApi>;
