@@ -13,8 +13,16 @@ export default function Reports() {
   const [mh, setMh] = useState("");
   const [hours, setHours] = useState(24);
   const [report, setReport] = useState<any>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const id = mh || list.data?.[0]?.id;
 
+  const live = api.source === "live"; // the simulator has no server files
+  async function serverFile(path: string, filename: string) {
+    setBusy(path);
+    try { await api.download(path, filename); toast("Downloaded " + filename); }
+    catch (e: any) { toast("Download failed: " + (e.message || e)); }
+    finally { setBusy(null); }
+  }
   async function pdf() {
     const [m, al, dv] = await Promise.all([api.get("/manholes"), api.get("/alerts?status=open"), api.get("/devices")]);
     setReport({ m, al, dv, sg: await allSuggestions(api, m), at: new Date() });
@@ -31,12 +39,12 @@ export default function Reports() {
             <div className="row">Manhole <select value={id || ""} onChange={(e) => setMh(e.target.value)}>{(list.data || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select>
               Last <select value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={6}>6 h</option><option value={24}>24 h</option><option value={48}>48 h</option></select>
               <button className="btn" disabled={!id} onClick={async () => toast(`CSV downloaded (${await exportCsv(api, id, Date.now() - hours * HOUR, Date.now())} rows)`)}>⬇ Download CSV</button></div>
-            {api.href("/export.csv") && <p className="small"><a href={api.href("/export.csv")}>Server export (all manholes, 24 h)</a></p>}
+            {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/export.csv", "safesewer_readings.csv")}>{busy === "/export.csv" ? "Downloading…" : "Server export (all manholes, 24 h)"}</button></p>}
           </div>
           <div className="card"><h2>PDF report</h2>
             <p className="small muted">Opens a print view of the current status. Choose “Save as PDF” in the print window.</p>
             <button className="btn" onClick={pdf}>📄 Create PDF report</button>
-            {api.href("/report.pdf") && <p className="small"><a href={api.href("/report.pdf")}>Server PDF report</a></p>}
+            {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/report.pdf", "safesewer_report.pdf")}>{busy === "/report.pdf" ? "Downloading…" : "Server PDF report"}</button></p>}
           </div>
         </div>
         <div className="card" style={{ marginTop: 14 }}><h2>Audit trail</h2>
