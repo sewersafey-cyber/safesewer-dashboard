@@ -54,7 +54,7 @@ export default function Compare() {
   const arrow = (b: any, a: any, good: number) => {
     if (b == null || a == null || good === 0 || a === b) return null;
     const better = (a - b) * good > 0;
-    return <span style={{ color: better ? "#0a7d1d" : "#9b1c1d" }}>{a < b ? "▼ lower" : "▲ higher"}</span>;
+    return <span style={{ color: better ? "var(--ok-fg)" : "var(--danger-fg)" }}>{a < b ? "▼ lower" : "▲ higher"}</span>;
   };
   return (
     <>
@@ -79,10 +79,10 @@ export default function Compare() {
           </>}
         </div>
         <div className="card"><h2>Water level around the maintenance</h2>
-          <Legend items={[["Water level", SERIES[0]], ["Warning limit", "#e0a000", true]]} />
+          <Legend items={[["Water level", SERIES[0]], ["Warning limit", "#D97706", true]]} />
           {res && <LineChart height={260} yTitle="cm" yMin={0} xMin={res.t - res.w} xMax={res.end} markers={[{ t: res.t, label: "maintenance" }]}
             datasets={[{ label: "Water level (cm)", data: res.rd.readings.map((r: any) => ({ x: Date.parse(r.ts), y: r.water_level_cm })), borderColor: SERIES[0] },
-              limitLine("Warning limit", waterLim(limits, res.depth).warning, res.t - res.w, res.end, "#e0a000")]} />}
+              limitLine("Warning limit", waterLim(limits, res.depth).warning, res.t - res.w, res.end, "#D97706")]} />}
         </div>
       </div>
     </>

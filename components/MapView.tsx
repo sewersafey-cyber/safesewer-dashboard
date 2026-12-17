@@ -2,7 +2,13 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { STATUS_COLOR, statusIcon, statusLabel, ago, mhHref } from "./ui";
+import { STATUS_COLOR, statusLabel, ago, mhHref } from "./ui";
+
+// Small white glyph inside each pin, so status is not shown by colour alone.
+const GLYPH: Record<string, string> = {
+  danger: "M12 4 3 19h18L12 4Zm0 6v4m0 3v.01", warning: "M12 7v6m0 4v.01", no_alert: "m6 12 4 4 8-8", offline: "M5 5l14 14M19 5 5 19",
+};
+const glyph = (s: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[s] || GLYPH.offline}"/></svg>`;
 
 const esc = (v: any) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
 
@@ -27,14 +33,14 @@ export default function MapView({ manholes }: { manholes: any[] }) {
     lines.current!.clearLayers();
     for (const mh of manholes) for (const d of mh.downstream || []) {
       const t = manholes.find((x) => x.id === d);
-      if (t) L.polyline([[mh.lat, mh.lon], [t.lat, t.lon]], { color: "#1d4f91", weight: 3, opacity: 0.6, dashArray: "6 6" }).addTo(lines.current!);
+      if (t) L.polyline([[mh.lat, mh.lon], [t.lat, t.lon]], { color: "#0B5E64", weight: 3, opacity: 0.7, dashArray: "6 6" }).addTo(lines.current!);
     }
     for (const mh of manholes) {
       const icon = L.divIcon({ className: "", iconSize: [28, 28],
-        html: `<div class="mh-marker" style="width:28px;height:28px;background:${STATUS_COLOR[mh.status] || "#888"}">${statusIcon(mh.status)}</div>` });
+        html: `<div class="mh-marker" style="width:28px;height:28px;background:${STATUS_COLOR[mh.status] || "#64748B"}">${glyph(mh.status)}</div>` });
       const g = mh.latest?.gas_raw || {};
       const popup = `<b>${esc(mh.id)}</b> ${mh.simulated ? '<span class="tag-sim">SIMULATED</span>' : ""}<br>${esc(mh.name)}<br>
-        <span class="status ${esc(mh.status)}">${statusIcon(mh.status)} ${statusLabel(mh.status)}</span><br>
+        <span class="status ${esc(mh.status)}">${statusLabel(mh.status)}</span><br>
         Water level: ${mh.latest?.water_level_cm == null ? "no reading" : Number(mh.latest.water_level_cm).toFixed(1) + " cm"}<br>
         MQ-136 / MQ-7 / MQ-4 raw: ${g.mq136 ?? "-"} / ${g.mq7 ?? "-"} / ${g.mq4 ?? "-"}<br>Last seen ${ago(mh.last_seen)}<br>
         <a href="${mhHref(mh.id)}">Open profile →</a>`;

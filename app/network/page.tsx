@@ -56,15 +56,15 @@ function Body({ fc, chain, sets, from, to, color }: any) {
         </div>
         <p className="small muted">{fc.event_window ? `Event window: ${fmtT(fc.event_window.from)} to ${fmtT(fc.event_window.to)}. ${fc.note || ""}` : "No event found."}</p>
       </div>
-      <div className="grid g2" style={{ marginTop: 14, gridTemplateColumns: "2fr 1fr" }}>
+      <div className="grid g2" style={{ marginTop: 24, gridTemplateColumns: "2fr 1fr" }}>
         <div className="card"><h2>Water level during the event</h2>
           <Legend items={chain.map((id: string) => [id, color[id] || "#888"])} />
           {fc.event_window ? <LineChart datasets={ds} yTitle="water level (cm)" yMin={0} xMin={from} xMax={to} markers={markers} height={280} /> : <p className="muted">No event to show.</p>}
         </div>
         <div className="card"><h2>Order of first change</h2>
-          <table><thead><tr><th>#</th><th>Manhole</th><th>First change</th><th>Signal</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>#</th><th>Manhole</th><th>First change</th><th>Signal</th></tr></thead>
             <tbody>{fc.order.map((o: any) => <tr key={o.manhole_id}><td>{rank[o.manhole_id] || "-"}</td><td>{o.manhole_id}</td>
-              <td className="small">{o.first_change_at ? fmtT(o.first_change_at) : "no change"}</td><td className="small">{o.first_change_at ? sig(o) : ""}</td></tr>)}</tbody></table>
+              <td className="small">{o.first_change_at ? fmtT(o.first_change_at) : "no change"}</td><td className="small">{o.first_change_at ? sig(o) : ""}</td></tr>)}</tbody></table></div>
         </div>
       </div>
     </>

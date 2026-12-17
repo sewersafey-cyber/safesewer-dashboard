@@ -43,16 +43,16 @@ export default function Reports() {
           </div>
           <div className="card"><h2>PDF report</h2>
             <p className="small muted">Opens a print view of the current status. Choose “Save as PDF” in the print window.</p>
-            <button className="btn" onClick={pdf}>📄 Create PDF report</button>
+            <button className="btn" onClick={pdf}>Create PDF report</button>
             {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/report.pdf", "safesewer_report.pdf")}>{busy === "/report.pdf" ? "Downloading…" : "Server PDF report"}</button></p>}
           </div>
         </div>
-        <div className="card" style={{ marginTop: 14 }}><h2>Audit trail</h2>
+        <div className="card" style={{ marginTop: 24 }}><h2>Audit trail</h2>
           {!staff ? <p className="muted">Only staff can see the audit trail.</p> : !audit.data ? <Loading error={audit.error} /> : (
-            <table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+            <div className="table-wrap"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
               <tbody>{audit.data.slice(0, 100).map((x: any, i: number) => (
                 <tr key={i}><td className="small">{fmtT(x.ts)}</td><td>{x.actor}</td><td>{x.action}</td><td>{x.target}</td>
-                  <td className="small">{typeof x.detail === "object" ? JSON.stringify(x.detail) : x.detail}</td></tr>))}</tbody></table>
+                  <td className="small">{typeof x.detail === "object" ? JSON.stringify(x.detail) : x.detail}</td></tr>))}</tbody></table></div>
           )}
         </div>
       </div>
