@@ -112,7 +112,7 @@ function Profile() {
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <h1 style={{ margin: 0 }}>{m.id}</h1><Chip s={m.status} /><SimTag x={m} />
           <span className="spacer" />
-          <a className="btn small no-print" href="/tasks/"><Icon name="tasks" size={14} />Assign task</a>
+          <a className="btn small no-print" href={`/tasks/?mh=${encodeURIComponent(m.id)}`}><Icon name="tasks" size={14} />Assign task</a>
           <button className="btn small ghost no-print" onClick={async () => toast(`CSV downloaded (${await exportCsv(api, id, Date.now() - range * HOUR, Date.now())} rows)`)}><Icon name="download" size={14} />CSV</button>
         </div>
         <div className="verdict-text">{verdict}</div>

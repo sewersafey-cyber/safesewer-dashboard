@@ -27,9 +27,13 @@ export default function Tasks() {
   const [show, setShow] = useState(false);
   const [f, setF] = useState({ manhole_id: "", type: "cleaning", worker_id: "", due: localInput(Date.now() + 4 * HOUR), note: "" });
   useEffect(() => {
-    if (base.data) setF((x) => ({ ...x, manhole_id: x.manhole_id || base.data.mh[0]?.id || "", worker_id: x.worker_id || base.data.workers[0]?.id || "" }));
+    if (base.data) setF((x) => ({ ...x, manhole_id: x.manhole_id || base.data.mh[0]?.id || "", worker_id: x.worker_id || "" }));
   }, [base.data]);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  useEffect(() => {
+    const mh = new URLSearchParams(window.location.search).get("mh");
+    if (mh) { setShow(true); setF((x) => ({ ...x, manhole_id: mh })); }
+  }, []);
 
   async function add() {
     await api.post("/tasks", { manhole_id: f.manhole_id, type: f.type, worker_id: f.worker_id, due_at: new Date(f.due).toISOString(), note: f.note });
@@ -48,23 +52,56 @@ export default function Tasks() {
         <button className="btn" onClick={() => setShow(!show)}><Icon name="plus" size={16} />{show ? "Close form" : "New task"}</button>
       </PageHead>
 
-      {show && (
-        <div className="card" style={{ marginBottom: 14 }}>
-          <div className="card-head"><h2>New task</h2></div>
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
-            <label className="field">Manhole<select value={f.manhole_id} onChange={set("manhole_id")}>{(base.data?.mh || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select></label>
-            <label className="field">Type<select value={f.type} onChange={set("type")}>{Object.entries(TASK_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label className="field">Worker<select value={f.worker_id} onChange={set("worker_id")}>{workers.map((w: any) => <option key={w.id} value={w.id}>{w.name} ({w.id}, {w.lang})</option>)}</select></label>
-            <label className="field">Due<input type="datetime-local" value={f.due} onChange={set("due")} /></label>
-            <label className="field" style={{ gridColumn: "1 / -1" }}>Note<textarea rows={2} value={f.note} onChange={set("note")} /></label>
+      {show && (() => {
+        const mhs = base.data?.mh || [];
+        const load = (id: string) => (data?.tk || []).filter((t: any) => t.worker_id === id && t.status !== "done").length;
+        const now = Date.now();
+        const at = (h: number, m = 0, addDay = 0) => { const d = new Date(); d.setDate(d.getDate() + addDay); d.setHours(h, m, 0, 0); return d.getTime(); };
+        const presets: [string, number][] = [["In 1 h", now + HOUR], ["In 4 h", now + 4 * HOUR], ["Today 6 PM", at(18)], ["Tomorrow 9 AM", at(9, 0, 1)]];
+        const pick = (k: string, v: string) => setF({ ...f, [k]: v });
+        const w = workers.find((x: any) => x.id === f.worker_id);
+        const danger = dangerAt(f.manhole_id);
+        return (
+          <div className="card newtask" style={{ marginBottom: 14 }}>
+            <div className="card-head"><h2>New task</h2><span className="small muted">Click to choose · the cleaner sees it in the mobile app</span><span className="spacer" />
+              <button className="icon-btn" aria-label="Close" onClick={() => setShow(false)}>×</button></div>
+
+            <div className="nt-row"><div className="nt-lbl">Manhole</div>
+              <div className="pick">{mhs.map((m: any) => (
+                <button key={m.id} className={"pk" + (f.manhole_id === m.id ? " on" : "")} onClick={() => pick("manhole_id", m.id)} title={m.name}>
+                  <span className="dot" style={{ background: `var(--${m.status === "danger" ? "danger" : m.status === "warning" ? "warning" : m.status === "offline" ? "offline" : "ok"})` }} />
+                  <b className="mono">{m.id}</b><span className="muted">{m.name}</span></button>))}</div></div>
+
+            <div className="nt-row"><div className="nt-lbl">Job</div>
+              <div className="pick">{([["cleaning", "drop", "Desilting / cleaning"], ["device_maintenance", "device", "Battery, sensor, enclosure"], ["inspection", "search", "Look and report"]] as const).map(([k, ic, sub]) => (
+                <button key={k} className={"pk big" + (f.type === k ? " on" : "")} onClick={() => pick("type", k)}>
+                  <Icon name={ic} size={18} /><span><b>{TASK_TYPES[k] || k}</b><span className="muted">{sub}</span></span></button>))}</div></div>
+
+            <div className="nt-row"><div className="nt-lbl">Cleaner</div>
+              <div className="pick">{workers.map((x: any) => { const n = load(x.id); return (
+                <button key={x.id} className={"pk" + (f.worker_id === x.id ? " on" : "")} onClick={() => pick("worker_id", x.id)}>
+                  <span className="av">{x.name.split(" ").map((p: string) => p[0]).slice(-2).join("").toUpperCase()}</span>
+                  <span><b>{x.name}</b><span className="muted">{LANG[x.lang] || x.lang} · {n ? `${n} open task${n > 1 ? "s" : ""}` : "free"}</span></span></button>); })}</div></div>
+
+            <div className="nt-row"><div className="nt-lbl">Due</div>
+              <div className="pick">{presets.map(([l, ms]) => (
+                <button key={l} className={"pk" + (f.due === localInput(ms) ? " on" : "")} onClick={() => pick("due", localInput(ms))}>{l}</button>))}
+                <input type="datetime-local" className="pk-input" value={f.due} onChange={set("due")} aria-label="Custom due time" /></div></div>
+
+            <div className="nt-row"><div className="nt-lbl">Note</div>
+              <input className="pk-input" style={{ flex: 1 }} placeholder="Optional, e.g. bring the long rod, check the lid hinge" value={f.note} onChange={set("note")} /></div>
+
+            <div className="nt-foot">
+              {danger
+                ? <div className="nt-warn"><Icon name="danger" size={16} />{f.manhole_id} has an open DANGER alert. The cleaner will see it. Do not enter.</div>
+                : <div className="small muted">{f.manhole_id && w ? <><b>{TASK_TYPES[f.type]}</b> at <b>{f.manhole_id}</b> for <b>{w.name}</b>, due {fmtT(new Date(f.due).toISOString())}</> : "Pick a manhole and a cleaner."}</div>}
+              <span className="spacer" />
+              <button className="btn ghost" onClick={() => setShow(false)}>Cancel</button>
+              <button className="btn" onClick={add} disabled={!f.manhole_id || !f.worker_id}><Icon name="check" size={16} />Assign task</button>
+            </div>
           </div>
-          {dangerAt(f.manhole_id) && <div className="note" style={{ marginTop: 16, marginBottom: 0, background: "var(--danger-bg)", borderLeftColor: "var(--danger)" }}>{f.manhole_id} has an open DANGER alert. The cleaner will see it. {SAFETY}</div>}
-          <div className="row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
-            <button className="btn ghost" onClick={() => setShow(false)}>Cancel</button>
-            <button className="btn" onClick={add} disabled={!f.manhole_id || !f.worker_id}>Assign task</button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {!data ? <Loading error={error} /> : (
         <div className="kanban" style={{ marginBottom: 14 }}>
