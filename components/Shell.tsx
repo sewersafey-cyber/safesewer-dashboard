@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { isStaff } from "@/lib/auth";
 import { useApp, usePoll } from "./AppContext";
 import { setSource } from "@/lib/api";
-import { alertText, fmtHM, fmtT, SimTag } from "./ui";
+import { alertText, fmtHM, fmtT } from "./ui";
 import Icon from "./Icon";
 
 type NavItem = { href: string; label: string; icon: string };
@@ -95,17 +95,23 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
   }
   async function resolve(id: any) { await api.post(`/emergencies/${id}/resolve`, {}); toast("SOS marked handled and logged"); refresh(); }
 
+  const [demoOpen, setDemoOpen] = useState(false);
+  useEffect(() => { setDemoOpen(false); }, [path]);
+
   return (
     <div className={"app" + (collapsed ? " collapsed" : "") + (drawer ? " drawer" : "")}>
       <div className="scrim" onClick={() => setDrawer(false)} />
       <nav className="side" aria-label="Main menu">
-        <Link href="/" className="logo"><Icon name="logo" size={26} /><span>SafeSewer<small>Admin dashboard</small></span></Link>
+        <div className="logo-row">
+          <Link href="/" className="logo"><Icon name="logo" size={24} /><span>SafeSewer</span></Link>
+          <button className="side-icon hide-md" onClick={toggleSide} title={collapsed ? "Expand menu" : "Collapse menu"} aria-label="Collapse or expand the menu"><Icon name="menu" size={16} /></button>
+        </div>
         {NAV.map(([group, items]) => (
           <div key={group}>
             <div className="group">{group}</div>
             {items.map((i) => (
               <Link key={i.href} href={i.href} className={"nav" + (active(i.href) ? " active" : "")} title={i.label}>
-                <Icon name={i.icon} />
+                <Icon name={i.icon} size={18} />
                 <span className="label">{i.label}</span>
                 {i.href === "/alerts/" && s && s.open.length > 0 && <span className="count">{s.open.length}</span>}
               </Link>
@@ -113,52 +119,21 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
           </div>
         ))}
         <div className="bottom">
-          {staff && <>
-            <span className="label">Data source</span>
-            <select value={api.source} onChange={(e) => setSource(e.target.value as any)} aria-label="Data source">
-              <option value="live">Live backend (online)</option>
-              <option value="sim">Built-in simulator (offline practice)</option>
-            </select>
-            <details className="demo">
-              <summary className="label" style={{ cursor: "pointer" }}>Demo controls</summary>
-              <select value={scen} onChange={(e) => setScen(e.target.value)} aria-label="Demo scenario" style={{ width: "100%", background: "#05383C", color: "#fff", borderColor: "#0B5E64" }}>
-                <option value="normal">Normal day</option>
-                <option value="rain_surge">Rain surge</option>
-                <option value="blockage">Blockage at MH-PN-002</option>
-                <option value="gas_rise">Gas rise at MH-PN-001</option>
-                {isSim && <option value="node_offline">Node MH-PN-002 offline</option>}
-              </select>
-              <button className="btn small" onClick={startScenario}><Icon name="play" size={14} />Start scenario</button>
-              <button className="btn small ghost" onClick={sos}>Simulate cleaner SOS</button>
-              {s?.sim && (
-                <div className="small" style={{ color: "#B8D5D6" }}>
-                  Running: {String(s.sim.scenario).replace("_", " ")}
-                  {s.sim.started_at ? " since " + fmtHM(Date.parse(s.sim.started_at)) : ""}
-                  {s.sim.target ? ` (${s.sim.target})` : ""}
-                </div>
-              )}
-            </details>
-          </>}
-          <div className="tools">
-            <button className="side-btn" onClick={toggle} title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-label="Switch light / dark theme">
-              <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
-            </button>
-            <button className="side-btn hide-md" onClick={toggleSide} title={collapsed ? "Expand menu" : "Collapse menu"} aria-label="Collapse or expand the menu">
-              <Icon name="menu" size={16} />
-            </button>
-          </div>
           <div className="user">
             <div className="avatar">{(user?.name || "?").slice(0, 1).toUpperCase()}</div>
-            <div style={{ minWidth: 0 }}>
-              <div className="small strong" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user?.name}</div>
+            <div className="who">
+              <div className="name">{user?.name}</div>
               <div className="role">{user?.role}</div>
             </div>
-            <button className="side-btn" onClick={logout} title="Log out" aria-label="Log out"><Icon name="logout" size={16} /></button>
+          </div>
+          <div className="user-tools">
+            <button className="side-icon" onClick={toggle} title={theme === "dark" ? "Light theme" : "Dark theme"} aria-label="Switch light / dark theme"><Icon name={theme === "dark" ? "sun" : "moon"} size={16} /></button>
+            <button className="side-icon" onClick={logout} title="Log out" aria-label="Log out"><Icon name="logout" size={16} /></button>
           </div>
         </div>
       </nav>
 
-      <div className="content">
+      <div className="content" style={{ ["--banners" as any]: `${((s?.em.length || 0) > 0 ? 36 : 0) + (dangerMh.length > 0 ? 36 : 0) + (status.error && !isSim ? 36 : 0)}px` }}>
         <header className="topbar">
           <button className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" size={18} /></button>
           <div className="title">
@@ -166,48 +141,82 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
             <span className="page">{pageTitle}</span>
           </div>
           <div className="right">
-            <span className={"live-ind hide-sm" + (status.error ? " err" : "")}>
-              <i />{status.error ? (isSim ? "Problem: " + status.error : "Backend waking up… retrying") : s ? `Live · updated ${fmtHM(s.at)}` : "Connecting…"}
+            <span className={"live-ind hide-sm" + (status.error ? " err" : "")} title="Data refreshes every 5 seconds">
+              <i />{status.error ? (isSim ? "Problem: " + status.error : "Server waking up…") : s ? `Live · ${fmtHM(s.at)}` : "Connecting…"}
             </span>
-            <span className="badge src hide-md">{isSim ? "BUILT-IN SIMULATOR" : "LIVE BACKEND"}</span>
-            <span className="badge sim hide-sm">SIMULATED DATA</span>
+            <div style={{ position: "relative" }}>
+              <button className={"src-btn" + (isSim ? " sim" : "")} onClick={() => staff && setDemoOpen(!demoOpen)} title="Data source and demo controls" aria-expanded={demoOpen}>
+                {isSim ? "Simulator" : "Live server"} <span className="hide-md">· simulated data</span>{staff && <span aria-hidden>▾</span>}
+              </button>
+              {demoOpen && <div className="pop-scrim" onClick={() => setDemoOpen(false)} />}
+              {demoOpen && staff && (
+                <div className="popover" role="dialog" aria-label="Data source and demo controls">
+                  <label className="field">Data source
+                    <select value={api.source} onChange={(e) => setSource(e.target.value as any)}>
+                      <option value="live">Live backend (online)</option>
+                      <option value="sim">Built-in simulator (offline practice)</option>
+                    </select>
+                  </label>
+                  <label className="field">Demo scenario
+                    <select value={scen} onChange={(e) => setScen(e.target.value)}>
+                      <option value="normal">Normal day</option>
+                      <option value="rain_surge">Rain surge</option>
+                      <option value="blockage">Blockage at MH-PN-002</option>
+                      <option value="gas_rise">Gas rise at MH-PN-001</option>
+                      {isSim && <option value="node_offline">Node MH-PN-002 offline</option>}
+                    </select>
+                  </label>
+                  <div className="row">
+                    <button className="btn small" onClick={startScenario}><Icon name="play" size={14} />Start scenario</button>
+                    <button className="btn small ghost" onClick={sos}>Simulate SOS</button>
+                  </div>
+                  {s?.sim && (
+                    <div className="small muted">
+                      Running: {String(s.sim.scenario).replace("_", " ")}
+                      {s.sim.started_at ? " since " + fmtHM(Date.parse(s.sim.started_at)) : ""}
+                      {s.sim.target ? ` (${s.sim.target})` : ""}
+                    </div>
+                  )}
+                  <div className="small muted">All data shown is simulated until real sensor nodes are connected.</div>
+                </div>
+              )}
+            </div>
             <Link href="/alerts/" className="icon-btn" title="Open alerts" aria-label={`Open alerts: ${s?.open.length || 0}`}>
               <Icon name="bell" size={18} />{s && s.open.length > 0 && <span className="dot">{s.open.length}</span>}
             </Link>
             <Link href="/tasks/#sos" className={"btn-sos" + (s?.em.length ? " active" : "")} title="Emergency (SOS) log">
-              <Icon name="sos" size={18} />{s?.em.length ? `SOS (${s.em.length})` : "SOS"}
+              <Icon name="sos" size={16} />{s?.em.length ? `SOS (${s.em.length})` : "SOS"}
             </Link>
           </div>
         </header>
 
         {s && s.em.length > 0 && (
           <div className="banner sos" role="alert">
-            <Icon name="sos" size={20} />
-            EMERGENCY from {s.em[0].worker_id} near {s.em[0].manhole_id || "unknown manhole"} at {fmtT(s.em[0].ts)}. Call the worker and supervisor now. <SimTag x={s.em[0]} />
-            <span className="spacer" />
+            <Icon name="sos" size={16} />
+            <span className="grow">SOS from {s.em[0].worker_id} near {s.em[0].manhole_id || "unknown manhole"} · {fmtT(s.em[0].ts)}. Call the worker and supervisor now.</span>
             <button className="btn small" onClick={() => resolve(s.em[0].id)}>Mark handled</button>
           </div>
         )}
         {dangerMh.length > 0 && (
           <div className="banner danger" role="alert">
-            <Icon name="danger" size={18} />
-            <span>
-              {dangerMh.length} manhole{dangerMh.length > 1 ? "s" : ""} in DANGER: {danger.slice(0, 2).map((a: any) => `${a.manhole_id} ${alertText(a).toLowerCase()}`).join(", ")}{danger.length > 2 ? "…" : ""}. Do not enter.
+            <Icon name="danger" size={16} />
+            <span className="grow">
+              DANGER at {dangerMh.join(", ")}: {danger.slice(0, 2).map((a: any) => alertText(a).toLowerCase()).join(", ")}. Do not enter.
             </span>
-            <Link href="/alerts/" style={{ marginLeft: "auto" }}>View alerts</Link>
+            <Link href="/alerts/">View alerts</Link>
           </div>
         )}
         {status.error && !isSim && (
           <div className="banner waking">
-            <Icon name="info" size={16} />The free backend server sleeps after 15 minutes idle and can take about 1 minute to wake. Retrying every 5 s…
+            <Icon name="info" size={14} />The free server sleeps when idle and takes about 1 minute to wake. Retrying every 5 s…
           </div>
         )}
 
         <main>{children}</main>
 
         <footer className="safety">
-          <Icon name="danger" size={16} style={{ color: "var(--danger)", flex: "none" }} />
-          <span><b>This system never says a manhole is safe to enter.</b> MQ gas sensors give raw trend values, not ppm. Do not enter. Follow your supervisor and use a certified gas detector. Prototype: not field tested.</span>
+          <Icon name="danger" size={14} style={{ color: "var(--danger)", flex: "none" }} />
+          <span><b>Never permission to enter.</b> Gas = raw sensor values, not ppm. Use a certified gas detector and follow your supervisor. Prototype, not field tested.</span>
         </footer>
       </div>
     </div>

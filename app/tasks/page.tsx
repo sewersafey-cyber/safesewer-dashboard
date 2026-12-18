@@ -49,7 +49,7 @@ export default function Tasks() {
       </PageHead>
 
       {show && (
-        <div className="card" style={{ marginBottom: 24 }}>
+        <div className="card" style={{ marginBottom: 14 }}>
           <div className="card-head"><h2>New task</h2></div>
           <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
             <label className="field">Manhole<select value={f.manhole_id} onChange={set("manhole_id")}>{(base.data?.mh || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select></label>
@@ -67,7 +67,7 @@ export default function Tasks() {
       )}
 
       {!data ? <Loading error={error} /> : (
-        <div className="kanban" style={{ marginBottom: 24 }}>
+        <div className="kanban" style={{ marginBottom: 14 }}>
           {COLS.map(([key, label, hint]) => {
             const items = data.tk.filter((t: any) => col(t) === key);
             return (
@@ -109,7 +109,7 @@ export default function Tasks() {
           <div className="card-head"><Icon name="users" size={18} /><h2>Workers</h2></div>
           {workers.length ? (
             <div className="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Language</th></tr></thead>
-              <tbody>{workers.map((w: any) => <tr key={w.id}><td className="mono small">{w.id}</td><td>{w.name}</td><td className="small">{w.phone}</td><td>{LANG[w.lang] || w.lang}</td></tr>)}</tbody></table></div>
+              <tbody>{workers.map((w: any) => <tr key={w.id}><td className="mono small nowrap">{w.id}</td><td>{w.name}</td><td className="small nowrap">{w.phone}</td><td>{LANG[w.lang] || w.lang}</td></tr>)}</tbody></table></div>
           ) : <Empty text="Worker list not available." />}
         </div>
       </div>

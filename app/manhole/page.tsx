@@ -2,7 +2,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp, usePoll } from "@/components/AppContext";
-import { Chip, PrioChip, N, SimTag, ago, fmtT, alertText, Legend, Loading, Empty, GAS, SERIES, LIMIT_COLOR, TASK_TYPES, SAFETY } from "@/components/ui";
+import { Chip, PrioChip, N, SimTag, ago, fmtT, alertText, Legend, Loading, Empty, GAS, SERIES, LIMIT_COLOR, TASK_TYPES } from "@/components/ui";
 import Icon from "@/components/Icon";
 import LineChart, { limitLine } from "@/components/LineChart";
 import { DrpView, ShiView } from "@/components/Scores";
@@ -32,62 +32,52 @@ function Profile() {
   const gas = Object.entries(GAS).map(([k, [lbl, col]]) => ({ label: lbl, data: pts((x) => x.gas_raw?.[k]), borderColor: col }));
   const sgl = (sg.suggestions || []).filter((s: any) => s.key !== "suggest.none");
 
+  const openAl = al.filter((a: any) => a.status !== "closed");
+  const pastAl = al.filter((a: any) => a.status === "closed");
+  const openTk = tk.filter((t: any) => t.status !== "done");
   return (
     <>
-      <div className="card" style={{ marginBottom: 24, borderTop: `4px solid var(--${m.status === "no_alert" ? "ok" : m.status === "offline" ? "offline" : m.status})` }}>
-        <div className="row" style={{ alignItems: "flex-start" }}>
-          <div style={{ flex: 1, minWidth: 260 }}>
-            <div className="row"><h1 style={{ margin: 0 }}>{m.id}</h1><Chip s={m.status} /><SimTag x={m} /></div>
-            <p className="sub" style={{ margin: "8px 0 0" }}>{m.name} · {m.area} · depth {m.depth_cm} cm · device {m.device_id}</p>
-            <p className="small muted" style={{ margin: "4px 0 0" }}>Upstream: {(m.upstream || []).join(", ") || "none"} · Downstream: {(m.downstream || []).join(", ") || "none"} · Last reading {ago(r.ts)}</p>
-          </div>
-          <div className="row no-print">
-            <a className="btn" href="/tasks/"><Icon name="tasks" size={16} />Assign task</a>
-            <button className="btn ghost" onClick={async () => toast(`CSV downloaded (${await exportCsv(api, id, Date.now() - range * HOUR, Date.now())} rows)`)}><Icon name="download" size={16} />Export CSV</button>
-          </div>
-        </div>
-        <div className="row no-print" style={{ marginTop: 16 }}>
-          <span className="small muted">Time range</span>
-          <div className="tabs">{[1, 6, 24, 48].map((h) => <button key={h} className={h === range ? "on" : ""} onClick={() => setRange(h)}>{h} h</button>)}</div>
+      <div className="card" style={{ marginBottom: 14, padding: "12px 16px", borderLeft: `4px solid var(--${m.status === "no_alert" ? "ok" : m.status === "offline" ? "offline" : m.status})` }}>
+        <div className="row">
+          <h1 style={{ margin: 0 }}>{m.id}</h1><Chip s={m.status} /><SimTag x={m} />
+          <span className="small muted" style={{ minWidth: 0, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name} · {m.area} · depth {m.depth_cm} cm · device {m.device_id} · flow {(m.upstream || []).join(", ") || "start"} → {m.id} → {(m.downstream || []).join(", ") || "end"} · read {ago(r.ts)}</span>
+          <div className="tabs no-print" aria-label="Time range">{[1, 6, 24, 48].map((h) => <button key={h} className={h === range ? "on" : ""} onClick={() => setRange(h)}>{h} h</button>)}</div>
+          <a className="btn small no-print" href="/tasks/"><Icon name="tasks" size={14} />Assign task</a>
+          <button className="btn small ghost no-print" onClick={async () => toast(`CSV downloaded (${await exportCsv(api, id, Date.now() - range * HOUR, Date.now())} rows)`)}><Icon name="download" size={14} />CSV</button>
         </div>
       </div>
-      <div className="grid g3">
-        <div className="card"><h2>Latest reading</h2>
-          <div className="kv">
-            <div>Time</div><div>{fmtT(r.ts)} ({ago(r.ts)})</div>
-            <div>Water level</div><div><N v={r.water_level_cm} d={1} /> cm <span className="small muted">(sensor to water <N v={r.water_distance_cm} d={1} /> cm)</span></div>
-            <div>MQ-136 raw</div><div><N v={r.gas_raw?.mq136} /></div><div>MQ-7 raw</div><div><N v={r.gas_raw?.mq7} /></div><div>MQ-4 raw</div><div><N v={r.gas_raw?.mq4} /></div>
-            <div>Sensors warm</div><div>{r.gas_warm ? "yes" : "warming up (no gas alerts yet)"}</div>
-            <div>Temp / humidity</div><div><N v={r.temp_c} d={1} /> °C / <N v={r.rh_pct} /> %</div>
-            <div>Battery / signal</div><div><N v={r.battery_v} d={2} /> V / <N v={r.rssi_dbm} /> dBm</div>
-          </div>
-        </div>
-        <div className="card"><h2>Drainage Recovery Profile (DRP)</h2><DrpView d={sc.drp} /></div>
-        <div className="card"><h2>Sewer Health Index (SHI)</h2><ShiView s={sc.shi} /></div>
-      </div>
-      <div className="grid g2" style={{ marginTop: 24 }}>
-        <div className="card"><h2>Water level (cm above manhole bottom)</h2>
-          <Legend items={[["Water level", SERIES[0]], [`Warning limit (${wl.warning} cm)`, LIMIT_COLOR.warning, true], [`Danger limit (${wl.danger} cm)`, LIMIT_COLOR.danger, true]]} />
-          <LineChart datasets={water} yTitle="cm" yMin={0} xMin={from} xMax={to} /></div>
-        <div className="card"><h2>Gas trend (raw sensor value, not ppm)</h2>
+
+      <div className="grid" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 2fr) minmax(240px, 1.2fr)" }}>
+        <div className="card"><h2>Water level <span className="small muted">cm above bottom</span></h2>
+          <Legend items={[["Water", SERIES[0]], [`Warning ${wl.warning} cm`, LIMIT_COLOR.warning, true], [`Danger ${wl.danger} cm`, LIMIT_COLOR.danger, true]]} />
+          <LineChart datasets={water} yTitle="cm" yMin={0} xMin={from} xMax={to} height={170} /></div>
+        <div className="card"><h2>Gas trend <span className="small muted">raw sensor value, not ppm</span></h2>
           <Legend items={Object.values(GAS)} />
-          <LineChart datasets={gas} yTitle="raw ADC (0-4095)" xMin={from} xMax={to} /></div>
-      </div>
-      <div className="grid g2" style={{ marginTop: 24 }}>
-        <div className="card"><h2>Alerts at this manhole</h2>
-          {al.length ? <table><tbody>{al.slice(0, 12).map((a: any) => (
-            <tr key={a.id}><td><Chip s={a.level} /></td><td>{alertText(a)}<div className="small muted">{fmtT(a.created_at)}</div></td><td><Chip s={a.status} /></td>
-              <td>{a.status === "open" ? <AckButton id={a.id} /> : <span className="small muted">{a.acknowledged_by || ""}</span>}</td></tr>))}</tbody></table>
-            : <Empty text="No alerts recorded." />}
-        </div>
-        <div className="card"><h2>Suggested actions</h2>
-          {sgl.length ? sgl.map((s: any, i: number) => <p key={i}><PrioChip p={s.priority} /> {s.text}</p>) : <p className="muted">Nothing suggested right now.</p>}
-          <h2 style={{ marginTop: 20 }}>Tasks</h2>
-          {tk.length ? tk.map((t: any) => <div key={t.id} className="small">{t.id} · {TASK_TYPES[t.type] || t.type} · <b>{t.status}</b> · {t.note}</div>) : <p className="muted small">No tasks.</p>}
+          <LineChart datasets={gas} yTitle="raw (0-4095)" xMin={from} xMax={to} height={170} /></div>
+        <div className="card"><h2>Latest reading</h2>
+          <div className="kv small">
+            <div>Water level</div><div><b><N v={r.water_level_cm} d={1} /> cm</b></div>
+            <div>MQ-136 raw</div><div><N v={r.gas_raw?.mq136} /></div><div>MQ-7 raw</div><div><N v={r.gas_raw?.mq7} /></div><div>MQ-4 raw</div><div><N v={r.gas_raw?.mq4} /></div>
+            <div>Gas sensors</div><div>{r.gas_warm ? "warm" : "warming up"}</div>
+            <div>Temp / RH</div><div><N v={r.temp_c} d={1} /> °C / <N v={r.rh_pct} /> %</div>
+            <div>Battery</div><div><N v={r.battery_v} d={2} /> V</div>
+            <div>Signal</div><div><N v={r.rssi_dbm} /> dBm</div>
+            <div>Time</div><div>{fmtT(r.ts)}</div>
+          </div>
         </div>
       </div>
-      <div className="note" style={{ marginTop: 24, marginBottom: 0 }}>
-        <b>Sensor readings are indicative only.</b> Never use this screen as permission to enter. {SAFETY}
+
+      <div className="grid g3" style={{ marginTop: 14 }}>
+        <div className="card"><h2>Drainage Recovery (DRP)</h2><DrpView d={sc.drp} /></div>
+        <div className="card"><h2>Sewer Health Index (SHI)</h2><ShiView s={sc.shi} /></div>
+        <div className="card"><h2>Alerts &amp; actions</h2>
+          {openAl.length ? openAl.slice(0, 4).map((a: any) => (
+            <div key={a.id} className="attn"><Chip s={a.level} /><div className="what"><div className="small strong">{alertText(a)}</div><div className="sub2">{fmtT(a.created_at)} · {a.status}</div></div>
+              {a.status === "open" && <AckButton id={a.id} />}</div>))
+            : <div className="small muted" style={{ marginBottom: 8 }}>No open alerts here. {pastAl.length ? `${pastAl.length} closed in the history.` : ""}</div>}
+          {sgl.map((s: any, i: number) => <div key={i} className="attn"><PrioChip p={s.priority} /><div className="what small">{s.text}</div></div>)}
+          <div className="small muted" style={{ marginTop: 8 }}>{openTk.length ? `${openTk.length} open task(s): ${openTk.map((t: any) => `${TASK_TYPES[t.type] || t.type} (${t.status})`).join(", ")}` : "No open tasks."}</div>
+        </div>
       </div>
     </>
   );

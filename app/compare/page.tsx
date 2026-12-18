@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { useApp, usePoll } from "@/components/AppContext";
 import { Legend, SimTag, SERIES, TASK_TYPES, fmtT } from "@/components/ui";
@@ -54,13 +55,12 @@ export default function Compare() {
   const arrow = (b: any, a: any, good: number) => {
     if (b == null || a == null || good === 0 || a === b) return null;
     const better = (a - b) * good > 0;
-    return <span style={{ color: better ? "var(--ok-fg)" : "var(--danger-fg)" }}>{a < b ? "▼ lower" : "▲ higher"}</span>;
+    return <span className="nowrap" style={{ color: better ? "var(--ok-fg)" : "var(--danger-fg)" }}>{a < b ? "▼ lower" : "▲ higher"}</span>;
   };
   return (
     <>
-      <h1>Before / after maintenance</h1>
-      <p className="sub">Did cleaning help? Compare the same manhole before and after a completed task.</p>
-      <div className="card row no-print" style={{ marginBottom: 14 }}>
+      <p className="hint"><Icon name="info" size={14} />Did cleaning help? Compare one manhole before and after a finished task.</p>
+      <div className="card row no-print small" style={{ marginBottom: 14, padding: "10px 16px" }}>
         Task <select value={taskId} onChange={(e) => pickTask(e.target.value)}><option value="">Custom time…</option>
           {done.map((t: any) => <option key={t.id} value={t.id}>{t.id} · {TASK_TYPES[t.type] || t.type} at {t.manhole_id} · {fmtT(t.done_at)}</option>)}</select>
         Manhole <select value={mh} onChange={(e) => setMh(e.target.value)}>{(base.data?.mh || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select>
@@ -69,18 +69,18 @@ export default function Compare() {
         <button className="btn" onClick={run}>Compare</button>
       </div>
       {err && <div className="card"><p>{err}</p></div>}
-      <div className="grid g2" style={{ gridTemplateColumns: "2fr 3fr" }}>
+      <div className="grid g2" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)" }}>
         <div className="card"><h2>Summary</h2>
           {!res ? <p className="muted">Pick a task and press Compare.</p> : <>
             <p className="small">{res.mh} <SimTag x={res.rd} /> · maintenance at {fmtT(isoAt(res.t))}</p>
-            <table><thead><tr><th></th><th className="num-cell">Before</th><th className="num-cell">After</th><th></th></tr></thead>
+            <table className="dense"><thead><tr><th></th><th className="num-cell">Before</th><th className="num-cell">After</th><th></th></tr></thead>
               <tbody>{ROWS.map(([l, k, g]) => <tr key={k}><td>{l}</td><td className="num-cell">{res.c.before[k] ?? "-"}</td><td className="num-cell">{res.c.after[k] ?? "-"}</td><td className="small">{arrow(res.c.before[k], res.c.after[k], g)}</td></tr>)}</tbody></table>
             <p className="small muted">Weather and flow differ between the two windows, so treat this as a first look, not proof.</p>
           </>}
         </div>
         <div className="card"><h2>Water level around the maintenance</h2>
           <Legend items={[["Water level", SERIES[0]], ["Warning limit", "#D97706", true]]} />
-          {res && <LineChart height={260} yTitle="cm" yMin={0} xMin={res.t - res.w} xMax={res.end} markers={[{ t: res.t, label: "maintenance" }]}
+          {res && <LineChart height={320} yTitle="cm" yMin={0} xMin={res.t - res.w} xMax={res.end} markers={[{ t: res.t, label: "maintenance" }]}
             datasets={[{ label: "Water level (cm)", data: res.rd.readings.map((r: any) => ({ x: Date.parse(r.ts), y: r.water_level_cm })), borderColor: SERIES[0] },
               limitLine("Warning limit", waterLim(limits, res.depth).warning, res.t - res.w, res.end, "#D97706")]} />}
         </div>

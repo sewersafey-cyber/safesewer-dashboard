@@ -24,8 +24,8 @@ export default function Alerts() {
 
   return (
     <>
-      <PageHead title="Alert centre" sub="Alerts come from fixed limits set by the team, not learned. Acknowledging records that someone has seen it; the alert closes only when the server sees the condition clear." />
-      <div className="row no-print" style={{ marginBottom: 20 }}>
+      <PageHead title="Alert centre" sub="Limits are fixed by the team. Acknowledge = seen; an alert closes only when the condition clears." />
+      <div className="row no-print" style={{ marginBottom: 12 }}>
         <div className="tabs" role="tablist">
           {TABS.map(([v, l]) => <button key={l} role="tab" aria-selected={status === v} className={status === v ? "on" : ""} onClick={() => setStatus(v)}>{l}</button>)}
         </div>

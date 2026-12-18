@@ -83,6 +83,7 @@ export function Empty({ text }: { text: string }) {
   return <div className="empty"><Icon name="check" size={28} /><div>{text}</div></div>;
 }
 export function PageHead({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
-  return <div className="page-head"><div><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}</div>{children}</div>;
+  // The page title is shown in the top bar; here only a one-line hint and the page actions.
+  return <div className="page-head">{sub ? <p className="hint"><Icon name="info" size={14} />{sub}</p> : <span className="spacer" />}{children}</div>;
 }
 export const SAFETY = CONFIG.safetyLine;

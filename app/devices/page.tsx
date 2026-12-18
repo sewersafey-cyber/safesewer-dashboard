@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/Icon";
 import { useApp, usePoll } from "@/components/AppContext";
 import { Chip, Loading, N, SimTag, ago } from "@/components/ui";
 
@@ -8,8 +9,7 @@ export default function Devices() {
   const { data, error } = usePoll((api) => api.get("/devices"));
   return (
     <>
-      <h1>Device health</h1>
-      <p className="sub">No readings from a device means no warnings for that manhole. Fix offline devices first.</p>
+      <p className="hint"><Icon name="info" size={14} />A device with no readings gives no warnings for its manhole. Fix offline devices first.</p>
       <div className="card">
         {!data ? <Loading error={error} /> : (
           <div className="table-wrap"><table>

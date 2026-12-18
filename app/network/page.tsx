@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/Icon";
 import { usePoll } from "@/components/AppContext";
 import { fmtHM, fmtT, Legend, Loading, SERIES } from "@/components/ui";
 import LineChart from "@/components/LineChart";
@@ -25,8 +26,7 @@ export default function Network() {
   });
   return (
     <>
-      <h1>Which manhole changed first?</h1>
-      <p className="sub">When several manholes react to one event, the first one to change shows where the problem may start. This is a hint for inspection, not proof of the cause.</p>
+      <p className="hint"><Icon name="info" size={14} />The first manhole to change during an event hints where a problem may start. A hint for inspection, not proof.</p>
       {!data ? <Loading error={error} /> : <Body {...data} />}
     </>
   );
@@ -56,7 +56,7 @@ function Body({ fc, chain, sets, from, to, color }: any) {
         </div>
         <p className="small muted">{fc.event_window ? `Event window: ${fmtT(fc.event_window.from)} to ${fmtT(fc.event_window.to)}. ${fc.note || ""}` : "No event found."}</p>
       </div>
-      <div className="grid g2" style={{ marginTop: 24, gridTemplateColumns: "2fr 1fr" }}>
+      <div className="grid g2" style={{ marginTop: 14, gridTemplateColumns: "2fr 1fr" }}>
         <div className="card"><h2>Water level during the event</h2>
           <Legend items={chain.map((id: string) => [id, color[id] || "#888"])} />
           {fc.event_window ? <LineChart datasets={ds} yTitle="water level (cm)" yMin={0} xMin={from} xMax={to} markers={markers} height={280} /> : <p className="muted">No event to show.</p>}

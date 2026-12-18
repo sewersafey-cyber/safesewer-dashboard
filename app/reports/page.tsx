@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/Icon";
 import { useState } from "react";
 import { useApp, usePoll } from "@/components/AppContext";
 import { isStaff } from "@/lib/auth";
@@ -32,8 +33,7 @@ export default function Reports() {
   return (
     <>
       <div className="no-print">
-        <h1>Reports &amp; audit trail</h1>
-        <p className="sub">Download data and keep a record of who did what.</p>
+        <p className="hint"><Icon name="info" size={14} />Download data and see who did what.</p>
         <div className="grid g2">
           <div className="card"><h2>CSV export</h2>
             <div className="row">Manhole <select value={id || ""} onChange={(e) => setMh(e.target.value)}>{(list.data || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select>
@@ -47,7 +47,7 @@ export default function Reports() {
             {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/report.pdf", "safesewer_report.pdf")}>{busy === "/report.pdf" ? "Downloading…" : "Server PDF report"}</button></p>}
           </div>
         </div>
-        <div className="card" style={{ marginTop: 24 }}><h2>Audit trail</h2>
+        <div className="card" style={{ marginTop: 14 }}><h2>Audit trail</h2>
           {!staff ? <p className="muted">Only staff can see the audit trail.</p> : !audit.data ? <Loading error={audit.error} /> : (
             <div className="table-wrap"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
               <tbody>{audit.data.slice(0, 100).map((x: any, i: number) => (

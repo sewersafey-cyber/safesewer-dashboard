@@ -10,7 +10,6 @@ export default function Methane() {
   const max = Math.max(...rk.map((h: any) => Math.max(0, h.mean_rise_raw || 0)), 1);
   return (
     <>
-      <h1>Methane hotspots (indicative)</h1>
       <div className="note">Ranking uses the raw MQ-4 sensor response only. It is <b>not</b> a methane concentration, not ppm and not an emissions figure. Use it to decide where to send a calibrated methane instrument. No carbon credits can be claimed from this data.</div>
       {!data ? <Loading error={error} /> : (
         <div className="grid g2" style={{ gridTemplateColumns: "3fr 2fr" }}>

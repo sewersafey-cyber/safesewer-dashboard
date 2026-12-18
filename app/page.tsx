@@ -1,148 +1,108 @@
 "use client";
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useApp, usePoll } from "@/components/AppContext";
-import { Chip, PrioChip, SimTag, alertText, ago, fmtT, Loading, Empty, mhHref, STATUS_COLOR, TASK_TYPES } from "@/components/ui";
+import { usePoll } from "@/components/AppContext";
+import { Chip, PrioChip, alertText, ago, fmtT, Loading, Empty, mhHref, STATUS_COLOR, TASK_TYPES } from "@/components/ui";
 import Icon from "@/components/Icon";
 import { allSuggestions } from "@/lib/helpers";
 
 const MapView = dynamic(() => import("@/components/MapView"), { ssr: false, loading: () => <div id="map" className="skeleton" /> });
 
 const RANK: Record<string, number> = { danger: 0, warning: 1, offline: 2, no_alert: 3 };
-const STRIP: [string, string, string][] = [
-  ["danger", "Danger", "danger"], ["warning", "Warning", "warning"], ["no_alert", "No active alert", "check"], ["offline", "Offline / no data", "offline"],
-];
 const TASK_STATE: Record<string, string> = { assigned: "Assigned", accepted: "Accepted", done: "Finished" };
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
+const bg = (s: string) => `var(--${s === "no_alert" ? "ok" : s}-bg)`;
 
 export default function Overview() {
-  const { user } = useApp();
+  const [tab, setTab] = useState<"mh" | "act" | "tasks">("mh");
   const { data, error } = usePoll(async (api) => {
-    const [list, alerts, devs, tasks, em] = await Promise.all([
-      api.get("/manholes"), api.get("/alerts?status=open"), api.get("/devices"), api.get("/tasks"), api.get("/emergencies").catch(() => []),
+    const [list, alerts, tasks, em] = await Promise.all([
+      api.get("/manholes"), api.get("/alerts?status=open"), api.get("/tasks"), api.get("/emergencies").catch(() => []),
     ]);
-    return { list, alerts, devs, tasks, em, sugg: await allSuggestions(api, list) };
+    return { list, alerts, tasks, em, sugg: await allSuggestions(api, list) };
   });
-  const head = (
-    <div className="page-head">
-      <div>
-        <div className="greet">{greeting()}, {user?.name} · Shivajinagar, Pune · {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</div>
-        <h1>Network overview</h1>
-        <p className="sub">Live state of every monitored manhole. Colours show the alert state, never permission to enter.</p>
-      </div>
-      <Link href="/manholes/" className="btn ghost">All manholes <Icon name="arrow" size={16} /></Link>
-    </div>
-  );
-  if (!data) return <>{head}<Loading error={error} /></>;
-  const { list, alerts, devs, tasks, em, sugg } = data;
+  if (!data) return <Loading error={error} />;
+  const { list, alerts, tasks, em, sugg } = data;
 
   const count = (s: string) => list.filter((m: any) => m.status === s).length;
-  const attention = list.filter((m: any) => m.status !== "no_alert" || m.open_alerts > 0).sort((a: any, b: any) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9));
+  const sorted = [...list].sort((a: any, b: any) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || (b.open_alerts || 0) - (a.open_alerts || 0) || a.id.localeCompare(b.id));
   const alertFor = (id: string) => alerts.filter((a: any) => a.manhole_id === id).sort((a: any, b: any) => (a.level === "danger" ? -1 : 1) - (b.level === "danger" ? -1 : 1))[0];
-  const dangerAlerts = alerts.filter((a: any) => a.level === "danger").length;
-  const online = devs.filter((d: any) => d.online).length;
   const openTasks = tasks.filter((t: any) => t.status !== "done");
   const openSos = (em || []).filter((e: any) => e.status === "open").length;
+  const needs = list.filter((m: any) => m.status === "danger" || m.status === "warning").length;
 
-  const tiles: { lbl: string; num: any; hint: string; href: string; icon: string; danger?: boolean }[] = [
-    { lbl: "Open alerts", num: alerts.length, hint: `${dangerAlerts} danger · ${alerts.length - dangerAlerts} warning/other`, href: "/alerts/", icon: "bell", danger: dangerAlerts > 0 },
-    { lbl: "Devices online", num: `${online} / ${devs.length}`, hint: devs.length - online ? `${devs.length - online} offline: no warnings from those` : "All devices reporting", href: "/devices/", icon: "device" },
-    { lbl: "Open tasks", num: openTasks.length, hint: `${openTasks.filter((t: any) => t.status === "assigned").length} waiting for a cleaner to accept`, href: "/tasks/", icon: "tasks" },
-    { lbl: "Active SOS", num: openSos, hint: openSos ? "Call the worker now" : "No emergency calls", href: "/tasks/#sos", icon: "sos", danger: openSos > 0 },
+  const kpis: { n: any; l: string; icon: string; color: string; bg: string; href: string; alarm?: boolean }[] = [
+    { n: count("danger"), l: "Danger", icon: "danger", color: STATUS_COLOR.danger, bg: bg("danger"), href: "/alerts/", alarm: count("danger") > 0 },
+    { n: count("warning"), l: "Warning", icon: "warning", color: STATUS_COLOR.warning, bg: bg("warning"), href: "/alerts/" },
+    { n: count("no_alert"), l: "No active alert", icon: "check", color: STATUS_COLOR.no_alert, bg: bg("no_alert"), href: "/manholes/" },
+    { n: count("offline"), l: "Offline / no data", icon: "offline", color: STATUS_COLOR.offline, bg: bg("offline"), href: "/devices/" },
+    { n: openTasks.length, l: "Open tasks", icon: "tasks", color: "var(--teal-700)", bg: "var(--teal-100)", href: "/tasks/" },
+    { n: openSos, l: "Active SOS", icon: "sos", color: STATUS_COLOR.danger, bg: bg("danger"), href: "/tasks/#sos", alarm: openSos > 0 },
   ];
 
   return (
     <>
-      {head}
-
-      <div className="card status-strip" style={{ marginBottom: 24 }}>
-        {STRIP.map(([s, label, icon]) => (
-          <div key={s}>
-            <span className="ic" style={{ background: `var(--${s === "no_alert" ? "ok" : s}-bg)`, color: STATUS_COLOR[s] }}><Icon name={icon} size={22} /></span>
-            <div><div className="n">{count(s)}</div><div className="l">{label}</div></div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid g4" style={{ marginBottom: 24 }}>
-        {tiles.map((t) => (
-          <Link key={t.lbl} href={t.href} className={"card tile" + (t.danger ? " danger" : "")}>
-            <span className="lbl"><Icon name={t.icon} size={16} />{t.lbl}</span>
-            <span className="num">{t.num}</span>
-            <span className="hint">{t.hint}</span>
+      <div className="kpis">
+        {kpis.map((k) => (
+          <Link key={k.l} href={k.href} className={"kpi" + (k.alarm ? " alarm" : "")}>
+            <span className="ic" style={{ background: k.bg, color: k.color }}><Icon name={k.icon} size={18} /></span>
+            <div style={{ minWidth: 0 }}><div className="n">{k.n}</div><div className="l">{k.l}</div></div>
           </Link>
         ))}
       </div>
 
-      <div className="grid home-main" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", marginBottom: 24 }}>
-        <div className="card">
-          <div className="card-head"><h2>Live map</h2><span className="spacer" /><span className="small muted">Dashed lines = sewer flow direction</span></div>
+      <div className="overview">
+        <div className="card map-card">
+          <div className="card-head">
+            <h2>Live map</h2><span className="small muted">Shivajinagar, Pune · {list.length} manholes · dashed line = flow direction</span>
+            <span className="spacer" />
+            <div className="row hide-sm">{["danger", "warning", "no_alert", "offline"].map((s) => <Chip key={s} s={s} />)}</div>
+          </div>
           <MapView manholes={list} />
-          <div className="legend" style={{ marginTop: 12, marginBottom: 0 }}>{["danger", "warning", "no_alert", "offline"].map((s) => <Chip key={s} s={s} />)}</div>
         </div>
-        <div className="card">
-          <div className="card-head"><h2>Needs attention</h2><span className="spacer" /><Link href="/alerts/" className="small">Alert centre →</Link></div>
-          {attention.length ? attention.map((m: any) => {
-            const a = alertFor(m.id);
-            return (
-              <Link key={m.id} href={mhHref(m.id)} className="attn">
-                {m.status === "no_alert" && a ? <Chip s={a.level} /> : <Chip s={m.status} />}
-                <div className="what">
-                  <div className="id">{m.id} <SimTag x={m} /></div>
-                  <div className="small muted">{a ? alertText(a) : m.status === "offline" ? "No readings: treat as unknown" : m.name} · {ago(a?.created_at || m.last_seen)}</div>
-                </div>
-                <Icon name="arrow" size={16} className="muted" />
-              </Link>
-            );
-          }) : <Empty text="No manhole has an active alert. This is not permission to enter." />}
-          {attention.some((m: any) => m.status === "danger" || m.status === "warning") && <p className="small" style={{ color: "var(--danger-fg)", margin: "12px 0 0", fontWeight: 500 }}>Do not enter. Follow your supervisor and use a certified gas detector.</p>}
-        </div>
-      </div>
 
-      <div className="card" style={{ marginBottom: 24 }}>
-        <div className="card-head"><h2>Manholes at a glance</h2><span className="spacer" /><span className="small muted">Water level as % of manhole depth · gas = raw value, not ppm</span></div>
-        <div className="mh-cards">
-          {[...list].sort((a: any, b: any) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || a.id.localeCompare(b.id)).map((m: any) => {
-            const wl = m.latest?.water_level_cm;
-            const pct = wl != null && m.depth_cm ? Math.round((wl / m.depth_cm) * 100) : null;
-            const g = m.latest?.gas_raw || {};
-            return (
-              <Link key={m.id} href={mhHref(m.id)} className={"mh-card " + m.status}>
-                <div className="row" style={{ justifyContent: "space-between" }}><span className="id">{m.id}</span><Chip s={m.status} /></div>
-                <div className="small muted" style={{ marginTop: -6 }}>{m.name}</div>
-                <div>
-                  <div className="metric"><span><Icon name="drop" size={12} /> Water</span><b>{pct == null ? "no reading" : `${pct}% · ${Number(wl).toFixed(0)} cm`}</b></div>
-                  <div className="bar" style={{ marginTop: 5 }}><span style={{ width: `${Math.min(100, pct ?? 0)}%`, background: pct == null ? "transparent" : pct >= 80 ? "var(--danger)" : pct >= 60 ? "var(--warning)" : "var(--teal-700)" }} /></div>
-                </div>
-                <div className="metric"><span>Gas raw (136 / 7 / 4)</span><b>{g.mq136 ?? "-"} / {g.mq7 ?? "-"} / {g.mq4 ?? "-"}</b></div>
-                <div className="metric"><span>Last reading</span><b>{ago(m.last_seen)}</b></div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid g2">
         <div className="card">
-          <div className="card-head"><h2>Suggested actions</h2><span className="small muted">rule based, not AI</span></div>
-          {sugg.length ? sugg.slice(0, 5).map((s: any, i: number) => (
-            <div key={i} className="attn" style={{ cursor: "default" }}>
-              <PrioChip p={s.priority} /><div className="what"><span className="id">{s.manhole_id}</span> <span className="small">{s.text}</span></div>
-            </div>
-          )) : <Empty text="No suggestions right now." />}
-        </div>
-        <div className="card">
-          <div className="card-head"><h2>Open tasks</h2><span className="spacer" /><Link href="/tasks/" className="small">Task board →</Link></div>
-          {openTasks.length ? openTasks.slice(0, 5).map((t: any) => (
-            <div key={t.id} className="attn" style={{ cursor: "default" }}>
-              <Chip s={t.status === "assigned" ? "info" : "acknowledged"} label={TASK_STATE[t.status] || t.status} />
-              <div className="what"><div><b>{TASK_TYPES[t.type] || t.type}</b> · {t.manhole_id}</div><div className="small muted">{t.worker_id || "Not assigned"} · due {fmtT(t.due_at)}</div></div>
-            </div>
-          )) : <Empty text="No open tasks." />}
+          <div className="tabs" style={{ marginBottom: 8, alignSelf: "flex-start" }} role="tablist">
+            <button className={tab === "mh" ? "on" : ""} onClick={() => setTab("mh")}>Manholes<span className="c">{needs || list.length}</span></button>
+            <button className={tab === "act" ? "on" : ""} onClick={() => setTab("act")}>Actions<span className="c">{sugg.length}</span></button>
+            <button className={tab === "tasks" ? "on" : ""} onClick={() => setTab("tasks")}>Tasks<span className="c">{openTasks.length}</span></button>
+          </div>
+          <div className="panel-body">
+            {tab === "mh" && sorted.map((m: any) => {
+              const a = alertFor(m.id);
+              const wl = m.latest?.water_level_cm;
+              const pct = wl != null && m.depth_cm ? Math.round((wl / m.depth_cm) * 100) : null;
+              return (
+                <Link key={m.id} href={mhHref(m.id)} className="attn">
+                  {m.status === "no_alert" && a ? <Chip s={a.level} /> : <Chip s={m.status} label={m.status === "no_alert" ? "No alert" : undefined} />}
+                  <div className="what">
+                    <div className="id">{m.id}</div>
+                    <div className="sub2">{a ? alertText(a) : m.status === "offline" ? "No readings: treat as unknown" : m.name} · {ago(a?.created_at || m.last_seen)}</div>
+                  </div>
+                  <div className="mini-bar" title={pct == null ? "No water reading" : `Water ${pct}% of depth`}>
+                    <div className="small muted" style={{ textAlign: "right" }}>{pct == null ? "–" : `${pct}%`}</div>
+                    <div className="bar"><span style={{ width: `${Math.min(100, pct ?? 0)}%`, background: (pct ?? 0) >= 80 ? "var(--danger)" : (pct ?? 0) >= 60 ? "var(--warning)" : "var(--teal-700)" }} /></div>
+                  </div>
+                </Link>
+              );
+            })}
+            {tab === "act" && (sugg.length ? sugg.map((s: any, i: number) => (
+              <div key={i} className="attn">
+                <PrioChip p={s.priority} /><div className="what"><div className="id">{s.manhole_id}</div><div className="small">{s.text}</div></div>
+              </div>
+            )) : <Empty text="No suggestions right now." />)}
+            {tab === "tasks" && (openTasks.length ? openTasks.map((t: any) => (
+              <div key={t.id} className="attn">
+                <Chip s={t.status === "assigned" ? "info" : "acknowledged"} label={TASK_STATE[t.status] || t.status} />
+                <div className="what"><div><b>{TASK_TYPES[t.type] || t.type}</b> · {t.manhole_id}</div><div className="sub2">{t.worker_id || "Not assigned"} · due {fmtT(t.due_at)}</div></div>
+              </div>
+            )) : <Empty text="No open tasks." />)}
+          </div>
+          <div className="row" style={{ borderTop: "1px solid var(--line)", margin: "0 -16px -16px", padding: "10px 16px" }}>
+            {tab === "mh" && <><span className="small muted">Water = % of manhole depth</span><span className="spacer" /><Link href="/manholes/" className="small">All manholes →</Link></>}
+            {tab === "act" && <><span className="small muted">Rule based, not AI</span><span className="spacer" /><Link href="/alerts/" className="small">Alert centre →</Link></>}
+            {tab === "tasks" && <><span className="spacer" /><Link href="/tasks/" className="small">Task board →</Link></>}
+          </div>
         </div>
       </div>
     </>

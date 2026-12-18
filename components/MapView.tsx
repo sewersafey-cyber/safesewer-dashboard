@@ -23,7 +23,9 @@ export default function MapView({ manholes }: { manholes: any[] }) {
     map.current = L.map(el.current, { scrollWheelZoom: false }).setView([18.53, 73.848], 16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map.current);
     lines.current = L.layerGroup().addTo(map.current);
-    return () => { map.current?.remove(); map.current = null; markers.current = {}; };
+    const ro = new ResizeObserver(() => map.current?.invalidateSize());
+    ro.observe(el.current);
+    return () => { ro.disconnect(); map.current?.remove(); map.current = null; markers.current = {}; };
   }, []);
 
   useEffect(() => {
