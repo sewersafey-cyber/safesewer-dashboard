@@ -327,3 +327,16 @@ a.attn:hover { text-decoration: none; background: var(--hover); margin: 0 -16px;
 }
 
 table.dense td, table.dense th { padding: 5px 8px; }
+
+/* ---------- manhole profile (at-a-glance) ---------- */
+.verdict { margin-bottom: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.verdict-text { font-size: 16px; font-weight: 600; }
+.mtiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.mtile { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.mtile .bar { width: 100%; }
+.mtile-head { display: flex; align-items: center; gap: 6px; color: var(--text2); font-size: 12px; font-weight: 600; }
+.mtile-val { font: 700 24px/1.1 var(--font-head); display: flex; align-items: baseline; gap: 2px; }
+.mtile-val small { font: 500 12px var(--font-body); color: var(--text2); }
+.mtile-note { font-size: 11px; color: var(--text2); line-height: 1.35; }
+@media (max-width: 1100px) { .mtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .mtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
