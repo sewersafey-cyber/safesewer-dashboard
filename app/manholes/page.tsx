@@ -1,58 +1,59 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { usePoll } from "@/components/AppContext";
-import { Chip, N, SimTag, ago, Loading, Empty, PageHead, mhHref } from "@/components/ui";
+import { useApp, usePoll } from "@/components/AppContext";
+import { Chip, SimTag, ago, Loading, Empty, mhHref } from "@/components/ui";
+import { GasMeter, WaterMeter, MeterKey } from "@/components/Meters";
 import Icon from "@/components/Icon";
+
+const RANK: Record<string, number> = { danger: 0, warning: 1, offline: 2, no_alert: 3 };
+const shiWord = (s: number) => (s <= 40 ? ["Poor", "danger"] : s <= 70 ? ["Fair", "warning"] : ["Good", "ok"]);
 
 export default function Manholes() {
   const router = useRouter();
+  const { limits } = useApp();
   const [q, setQ] = useState("");
   const [st, setSt] = useState("");
   const { data, error } = usePoll((api) => api.get("/manholes"));
-  const rows = (data || []).filter((m: any) =>
-    (!st || m.status === st) &&
-    (!q || [m.id, m.name, m.area, m.device_id].join(" ").toLowerCase().includes(q.toLowerCase())));
+  const all = data || [];
+  const count = (s: string) => all.filter((m: any) => m.status === s).length;
+  const rows = all
+    .filter((m: any) => (!st || m.status === st) && (!q || [m.id, m.name, m.area, m.device_id].join(" ").toLowerCase().includes(q.toLowerCase())))
+    .sort((a: any, b: any) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || a.id.localeCompare(b.id));
+  const GL = limits.gas_rise_above_baseline_raw, WL = limits.water_level_fraction_of_depth;
+  const FILTERS: [string, string, number][] = [["", "All", all.length], ["danger", "Danger", count("danger")], ["warning", "Warning", count("warning")], ["no_alert", "No alert", count("no_alert")], ["offline", "Offline", count("offline")]];
+
   return (
-    <>
-      <PageHead title="Manholes" sub="Latest reading from each manhole. Gas values are raw sensor counts (0-4095), not ppm. Click a row to open its profile." />
-      <div className="card">
-        <div className="row no-print" style={{ marginBottom: 16 }}>
-          <div className="search"><Icon name="search" size={16} /><input placeholder="Search manhole ID, device ID or area" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search manholes" /></div>
-          <select value={st} onChange={(e) => setSt(e.target.value)} aria-label="Filter by status">
-            <option value="">All statuses</option><option value="danger">Danger</option><option value="warning">Warning</option>
-            <option value="no_alert">No active alert</option><option value="offline">Offline</option>
-          </select>
-          <span className="spacer" />
-          {data && <span className="small muted">{rows.length} of {data.length} manholes</span>}
-        </div>
-        {!data ? <Loading error={error} /> : rows.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Manhole</th><th>Status</th><th>Water level</th><th className="num-cell">MQ-136 raw</th><th className="num-cell">MQ-7 raw</th><th className="num-cell">MQ-4 raw</th><th className="num-cell">SHI</th><th className="hide-md">Device</th><th>Last seen</th></tr></thead>
-              <tbody>{rows.map((m: any) => {
-                const wl = m.latest?.water_level_cm;
-                const pct = wl != null && m.depth_cm ? Math.round((wl / m.depth_cm) * 100) : null;
-                return (
-                  <tr key={m.id} className="clickable" onClick={() => router.push(mhHref(m.id))}>
-                    <td><b className="mono">{m.id}</b> <SimTag x={m} /><br /><span className="small muted">{m.name}</span></td>
-                    <td><Chip s={m.status} />{m.open_alerts > 0 && <div className="small muted" style={{ marginTop: 4 }}>{m.open_alerts} open alert(s)</div>}</td>
-                    <td style={{ minWidth: 140 }}>
-                      {wl == null ? <span className="muted">no reading</span> : <>
-                        <div className="small"><b>{Number(wl).toFixed(1)} cm</b> <span className="muted">({pct}% of depth)</span></div>
-                        <div className="bar" style={{ marginTop: 4 }}><span style={{ width: `${Math.min(100, pct ?? 0)}%`, background: (pct ?? 0) >= 80 ? "var(--danger)" : (pct ?? 0) >= 60 ? "var(--warning)" : "var(--teal-700)" }} /></div>
-                      </>}
-                    </td>
-                    <td className="num-cell"><N v={m.latest?.gas_raw?.mq136} /></td><td className="num-cell"><N v={m.latest?.gas_raw?.mq7} /></td><td className="num-cell"><N v={m.latest?.gas_raw?.mq4} /></td>
-                    <td className="num-cell">{m.shi_score == null ? <span className="muted small">insufficient data</span> : <b>{m.shi_score}</b>}</td>
-                    <td className="hide-md">{m.device_id}</td><td className="small">{ago(m.last_seen)}</td>
-                  </tr>
-                );
-              })}</tbody>
-            </table>
-          </div>
-        ) : <Empty text="No manholes match this search." />}
+    <div className="card">
+      <div className="row no-print" style={{ marginBottom: 10 }}>
+        <div className="tabs" role="tablist">{FILTERS.map(([v, l, n]) => (
+          <button key={l} className={st === v ? "on" : ""} onClick={() => setSt(v)}>{l}<span className="c">{n}</span></button>))}</div>
+        <span className="spacer" />
+        <div className="search"><Icon name="search" size={16} /><input placeholder="Search ID, device or area" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search manholes" /></div>
       </div>
-    </>
+      <MeterKey />
+      {!data ? <Loading error={error} /> : rows.length ? (
+        <div className="table-wrap">
+          <table className="meters">
+            <thead><tr><th>Manhole</th><th>Status</th><th>Water level</th><th>H₂S sensor <span className="th-sub">MQ-136</span></th><th>CO sensor <span className="th-sub">MQ-7</span></th><th>Methane sensor <span className="th-sub">MQ-4</span></th><th>Pipe health</th></tr></thead>
+            <tbody>{rows.map((m: any) => {
+              const g = m.latest?.gas_raw || {}, b = m.gas_baseline_raw || {};
+              const sw = m.shi_score == null ? null : shiWord(m.shi_score);
+              return (
+                <tr key={m.id} className={"clickable row-" + m.status} onClick={() => router.push(mhHref(m.id))}>
+                  <td className="nowrap"><b className="mono">{m.id}</b> <SimTag x={m} /><div className="small muted">{m.name} · {ago(m.last_seen)}</div></td>
+                  <td><Chip s={m.status} />{m.open_alerts > 0 && <div className="small muted" style={{ marginTop: 3 }}>{m.open_alerts} {m.status === "no_alert" ? "info notice" : "open alert"}{m.open_alerts > 1 ? "s" : ""}</div>}</td>
+                  <td><WaterMeter cm={m.latest?.water_level_cm} depth={m.depth_cm} frac={WL} /></td>
+                  <td><GasMeter v={g.mq136} base={b.mq136} lim={GL.mq136} /></td>
+                  <td><GasMeter v={g.mq7} base={b.mq7} lim={GL.mq7} /></td>
+                  <td><GasMeter v={g.mq4} base={b.mq4} lim={GL.mq4} /></td>
+                  <td>{sw ? <span className="shi-pill"><b>{Math.round(m.shi_score)}</b><span className={"meter-word " + sw[1]}>{sw[0]}</span></span> : <span className="small muted">not enough data</span>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      ) : <Empty text="No manholes match this search." />}
+    </div>
   );
 }

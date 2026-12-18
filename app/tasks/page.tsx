@@ -139,14 +139,22 @@ export default function Tasks() {
                   <td>{e.status === "open" ? <Chip s="danger" label="Open" /> : <Chip s="closed" label="Handled" />}</td>
                   <td>{e.status === "open" && <button className="btn small danger" onClick={() => resolve(e.id)}>Mark handled</button>}</td>
                 </tr>))}</tbody></table></div>
-          ) : <Empty text="No SOS received." />}
-          <p className="small muted" style={{ marginBottom: 0 }}>The cleaner app also offers direct Call / SMS to the supervisor, which works without internet.</p>
+          ) : <div className="sos-clear"><Icon name="check" size={18} /><span><b>No SOS received.</b> An SOS from the cleaner app shows here and as a red banner on every page.</span></div>}
+          <p className="small muted" style={{ margin: "10px 0 0" }}><Icon name="phone" size={12} /> The cleaner app also has direct Call / SMS to the supervisor, which works without internet.</p>
         </div>
         <div className="card">
           <div className="card-head"><Icon name="users" size={18} /><h2>Workers</h2></div>
           {workers.length ? (
-            <div className="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Language</th></tr></thead>
-              <tbody>{workers.map((w: any) => <tr key={w.id}><td className="mono small nowrap">{w.id}</td><td>{w.name}</td><td className="small nowrap">{w.phone}</td><td>{LANG[w.lang] || w.lang}</td></tr>)}</tbody></table></div>
+            <div className="wk-list">{workers.map((w: any) => {
+              const open = (data?.tk || []).filter((t: any) => t.worker_id === w.id && t.status !== "done");
+              return (
+                <div key={w.id} className="wk-row">
+                  <span className="av">{w.name.split(" ").map((p: string) => p[0]).slice(-2).join("").toUpperCase()}</span>
+                  <span className="wk-who"><b>{w.name}</b><span className="small muted">{w.id} · {LANG[w.lang] || w.lang}</span></span>
+                  {open.length ? <Chip s="info" label={`${open.length} open task${open.length > 1 ? "s" : ""}`} /> : <Chip s="no_alert" label="Free" />}
+                  <a className="btn small ghost" href={`tel:${w.phone}`} title={w.phone}><Icon name="phone" size={14} />Call</a>
+                </div>);
+            })}</div>
           ) : <Empty text="Worker list not available." />}
         </div>
       </div>

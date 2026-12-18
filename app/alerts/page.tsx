@@ -20,12 +20,15 @@ export default function Alerts() {
     return api.get("/alerts?" + q);
   }, [status, mh]);
   const sos = (em.data || []).filter((e: any) => e.status === "open" && (!mh || e.manhole_id === mh));
-  const sorted = (data || []).slice().sort((a: any, b: any) => (a.level === "danger" ? 0 : 1) - (b.level === "danger" ? 0 : 1) || Date.parse(b.created_at) - Date.parse(a.created_at));
+  const LR: Record<string, number> = { danger: 0, warning: 1, info: 2 }, SR: Record<string, number> = { open: 0, acknowledged: 1, closed: 2 };
+  const sorted = (data || []).slice().sort((a: any, b: any) => (SR[a.status] ?? 3) - (SR[b.status] ?? 3) || (LR[a.level] ?? 3) - (LR[b.level] ?? 3) || Date.parse(b.created_at) - Date.parse(a.created_at));
+  const openDanger = (data || []).some((a: any) => a.status !== "closed" && a.level === "danger");
 
   return (
     <>
-      <PageHead title="Alert centre" sub="Limits are fixed by the team. Acknowledge = seen; an alert closes only when the condition clears." />
+      <PageHead title="Alert centre" sub="Acknowledge = you have seen it. An alert closes by itself only when the sensor condition clears." />
       <div className="row no-print" style={{ marginBottom: 12 }}>
+        {openDanger && <div className="nt-warn" style={{ marginRight: 8 }}><Icon name="danger" size={16} />{SAFETY}</div>}
         <div className="tabs" role="tablist">
           {TABS.map(([v, l]) => <button key={l} role="tab" aria-selected={status === v} className={status === v ? "on" : ""} onClick={() => setStatus(v)}>{l}</button>)}
         </div>
@@ -48,22 +51,26 @@ export default function Alerts() {
           </div>
         ))}
 
-        {!data ? <Loading error={error} /> : sorted.length ? sorted.map((a: any) => (
-          <div key={a.id} className={"alert-card " + a.level}>
-            <div className="body">
-              <div className="row" style={{ marginBottom: 4 }}><Chip s={a.level} /><Chip s={a.status} />{a.acknowledged_by && <span className="small muted">by {a.acknowledged_by}</span>}<SimTag x={a} /></div>
-              <div className="t">{alertText(a)}</div>
-              <div className="meta"><Link href={mhHref(a.manhole_id)}><b>{a.manhole_id}</b></Link> · raised {fmtT(a.created_at)} ({ago(a.created_at)}) · {a.id}</div>
-              {a.detail && <div className="meta">{a.detail}</div>}
-              {a.condition_cleared_at && <div className="meta">Condition cleared {fmtT(a.condition_cleared_at)}</div>}
-              <div className="safe-line">{a.safety || SAFETY}</div>
-            </div>
-            <div className="actions">
-              {a.status === "open" && <AckButton id={a.id} />}
-              <Link href={mhHref(a.manhole_id)} className="btn small ghost">Open manhole</Link>
-            </div>
+        {!data ? <Loading error={error} /> : sorted.length ? (
+          <div className="card" style={{ padding: 0 }}>
+            <div className="al-head"><span>Alert</span><span>Manhole</span><span>Raised</span><span>Duration</span><span>State</span><span /></div>
+            {sorted.map((a: any) => {
+              const end = a.condition_cleared_at ? Date.parse(a.condition_cleared_at) : Date.now();
+              const mins = Math.max(1, Math.round((end - Date.parse(a.created_at)) / 60000));
+              const dur = mins < 60 ? `${mins} min` : mins < 1440 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${Math.floor(mins / 1440)} d`;
+              return (
+                <div key={a.id} className={"al-row " + a.level + (a.status === "closed" ? " done" : "")}>
+                  <span className="al-what"><Chip s={a.level} /><span><b>{alertText(a)}</b>{a.detail && <span className="small muted"> · {a.detail}</span>}</span></span>
+                  <span><Link href={mhHref(a.manhole_id)} className="mono"><b>{a.manhole_id}</b></Link></span>
+                  <span className="small" title={fmtT(a.created_at)}>{ago(a.created_at)}</span>
+                  <span className="small">{a.condition_cleared_at ? dur : <b style={{ color: a.level === "danger" ? "var(--danger-fg)" : undefined }}>{dur}, ongoing</b>}</span>
+                  <span className="small">{a.status === "closed" ? <span className="muted">Cleared</span> : a.status === "acknowledged" ? <span>Seen{a.acknowledged_by ? ` by ${a.acknowledged_by}` : ""}</span> : <b>New</b>} <SimTag x={a} /></span>
+                  <span className="al-act">{a.status === "open" && <AckButton id={a.id} />}<Link href={mhHref(a.manhole_id)} className="btn small ghost" aria-label={"Open " + a.manhole_id}>Open</Link></span>
+                </div>
+              );
+            })}
           </div>
-        )) : <div className="card"><Empty text="No alerts match. This does not mean any manhole is safe to enter." /></div>}
+        ) : <div className="card"><Empty text="No alerts match. This does not mean any manhole is safe to enter." /></div>}
       </div>
     </>
   );
