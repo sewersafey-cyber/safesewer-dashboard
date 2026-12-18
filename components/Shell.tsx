@@ -214,10 +214,6 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
 
         <main>{children}</main>
 
-        <footer className="safety">
-          <Icon name="danger" size={14} style={{ color: "var(--danger)", flex: "none" }} />
-          <span><b>Never permission to enter.</b> Gas = raw sensor values, not ppm. Use a certified gas detector and follow your supervisor. Prototype, not field tested.</span>
-        </footer>
       </div>
     </div>
   );

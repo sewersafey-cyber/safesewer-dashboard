@@ -30,36 +30,9 @@ export default function Methane() {
 
   return (
     <>
-      {/* ---------- why it matters ---------- */}
-      <div className="mh-hero">
-        <div className="mh-hero-main">
-          <div className="mh-kicker"><Icon name="flame" size={14} />Methane intelligence</div>
-          <h2 className="mh-title">Find where sewers leak methane, so it can be measured, reduced and one day verified.</h2>
-          <p className="mh-sub">Sewer methane is still poorly understood: only a handful of city studies have measured it directly at manhole covers. Continuous, low-cost screening across a whole network could show where to focus.</p>
-          <div className="mh-why">
-            <div><b>~28×</b><span>stronger than CO₂ at warming the planet, over 100 years<sup>1</sup></span></div>
-            <div><b>5–15%</b><span>methane in air is the flammable range: a fire and explosion risk for workers</span></div>
-            <div><b>Energy</b><span>methane is the main fuel in biogas; captured gas can be used instead of released</span></div>
-          </div>
-        </div>
-        <div className="mh-study">
-          <div className="mh-kicker"><Icon name="report" size={14} />Published evidence</div>
-          <div className="mh-study-t">Methane emissions from sewer covers: Calgary, Canada</div>
-          <div className="small muted">Univ. of Calgary · J. Air &amp; Waste Management Assoc. (2026)</div>
-          <div className="mh-stats">
-            <div><b>118</b><span>sewer covers measured directly</span></div>
-            <div><b>3.92 t</b><span>CH₄ per year, whole network (estimate)</span></div>
-            <div><b>0–0.241</b><span>g CH₄ per hour, per cover</span></div>
-            <div><b>1.4%</b><span>of the city&apos;s wastewater-treatment methane</span></div>
-          </div>
-          <div className="mh-insight"><Icon name="info" size={14} /><span><b>Key finding:</b> covers near spots that favour methane production emitted more often and at higher rates. Emissions are <b>concentrated</b>, which is why finding hotspots matters. Calgary&apos;s total was small; the authors note other cities may differ.</span></div>
-          <a className="small" href="https://doi.org/10.1080/10962247.2026.2624095" target="_blank" rel="noreferrer">Read the paper (DOI 10.1080/10962247.2026.2624095) →</a>
-        </div>
-      </div>
-
       {/* ---------- pathway ---------- */}
       <div className="card" style={{ marginBottom: 14 }}>
-        <div className="card-head"><h2>From sensor to verified reduction</h2><span className="small muted">The Calgary team measured once by hand. SafeSewer aims to watch continuously and point to where measuring is worth it.</span></div>
+        <div className="card-head"><h2>From sensor to verified reduction</h2><span className="small muted">How SafeSewer&apos;s methane data could support a carbon-reduction project, step by step.</span></div>
         <div className="mh-path">
           {PATH.map(([ic, t, d, st], i) => (
             <div key={t} className={"mh-step " + st}>
@@ -106,7 +79,6 @@ export default function Methane() {
       <div className="mh-claims">
         <div><b className="ok-t"><Icon name="check" size={14} />What this data can do today</b>Show which manholes rise most often, and where to send a calibrated instrument first.</div>
         <div><b className="no-t"><Icon name="danger" size={14} />What it cannot do yet</b>Measure methane concentration or emissions. MQ-4 values are raw sensor counts, not ppm. No carbon credits are claimed or earned from this data.</div>
-        <div className="small muted"><sup>1</sup> IPCC Sixth Assessment Report: methane&apos;s 100-year global warming potential is about 27–30 times CO₂.</div>
       </div>
     </>
   );

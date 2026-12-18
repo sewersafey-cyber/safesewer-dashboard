@@ -6,6 +6,12 @@ import { isStaff } from "@/lib/auth";
 import { Loading, alertText, fmtT, statusLabel, SAFETY } from "@/components/ui";
 import { HOUR, allSuggestions, exportCsv } from "@/lib/helpers";
 
+const ACT: Record<string, [string, string]> = { all: ["report", "All"], alert: ["bell", "Alerts"], task: ["tasks", "Tasks"], sos: ["sos", "SOS"], export: ["download", "Exports"], system: ["device", "System"] };
+const actCat = (a: string) => a.startsWith("alert") ? "alert" : a.startsWith("task") ? "task" : a.startsWith("emergency") ? "sos" : a.startsWith("export") ? "export" : "system";
+const ACT_TEXT: Record<string, string> = { alert_raised: "raised alert", alert_closed: "closed alert", alert_acknowledged: "acknowledged alert", task_created: "assigned task", task_accepted: "accepted task", task_done: "finished task",
+  emergency: "sent an SOS", emergency_resolved: "marked SOS handled", export_csv: "exported CSV for", export_pdf: "created a PDF report", login: "signed in", scenario_started: "started demo scenario", mock_started: "started the simulator" };
+const actText = (a: string) => ACT_TEXT[a] || a.replace(/_/g, " ");
+
 export default function Reports() {
   const { api, toast, user } = useApp();
   const staff = isStaff(user);
@@ -30,30 +36,74 @@ export default function Reports() {
     api.post("/audit", { action: "export_pdf", target: "all", detail: { kind: "status report" } }).catch(() => {});
     setTimeout(() => window.print(), 200);
   }
+  const all = (list.data || []).map((m: any) => m.id);
+  const [pick, setPick] = useState<string[]>([]);
+  const chosen = pick.length ? pick : all;
+  const toggle = (m: string) => setPick((p) => (p.includes(m) ? p.filter((x) => x !== m) : [...p, m]));
+  async function csv() {
+    let rows = 0;
+    for (const m of chosen) rows += await exportCsv(api, m, Date.now() - hours * HOUR, Date.now());
+    toast(`CSV downloaded: ${chosen.length} file${chosen.length > 1 ? "s" : ""}, ${rows} rows`);
+  }
+  const [cat, setCat] = useState("all");
+  const [q, setQ] = useState("");
+  const log: any[] = audit.data || [];
+  const shown = log.filter((x) => (cat === "all" || actCat(x.action) === cat) && (!q || JSON.stringify(x).toLowerCase().includes(q.toLowerCase()))).slice(0, 150);
+  const today = log.filter((x) => Date.now() - Date.parse(x.ts) < 24 * HOUR);
+  const cnt = (c: string) => today.filter((x) => actCat(x.action) === c).length;
+  const hourly = Array.from({ length: 24 }, (_, i) => today.filter((x) => Math.floor((Date.now() - Date.parse(x.ts)) / HOUR) === 23 - i).length);
+  const hmax = Math.max(1, ...hourly);
+  const days: Record<string, any[]> = {};
+  shown.forEach((x) => { const k = new Date(x.ts).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); (days[k] = days[k] || []).push(x); });
+
   return (
     <>
       <div className="no-print">
-        <p className="hint"><Icon name="info" size={14} />Download data and see who did what.</p>
-        <div className="grid g2">
-          <div className="card"><h2>CSV export</h2>
-            <div className="row">Manhole <select value={id || ""} onChange={(e) => setMh(e.target.value)}>{(list.data || []).map((m: any) => <option key={m.id}>{m.id}</option>)}</select>
-              Last <select value={hours} onChange={(e) => setHours(Number(e.target.value))}><option value={6}>6 h</option><option value={24}>24 h</option><option value={48}>48 h</option></select>
-              <button className="btn" disabled={!id} onClick={async () => toast(`CSV downloaded (${await exportCsv(api, id, Date.now() - hours * HOUR, Date.now())} rows)`)}>⬇ Download CSV</button></div>
-            {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/export.csv", "safesewer_readings.csv")}>{busy === "/export.csv" ? "Downloading…" : "Server export (all manholes, 24 h)"}</button></p>}
-          </div>
-          <div className="card"><h2>PDF report</h2>
-            <p className="small muted">Opens a print view of the current status. Choose “Save as PDF” in the print window.</p>
-            <button className="btn" onClick={pdf}>Create PDF report</button>
-            {live && <p className="small"><button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/report.pdf", "safesewer_report.pdf")}>{busy === "/report.pdf" ? "Downloading…" : "Server PDF report"}</button></p>}
-          </div>
+        <div className="rp-kpis">
+          <div className="rp-kpi"><span className="rp-ic">{ACT.all[0] && <Icon name="report" size={20} />}</span><div><b>{today.length}</b><span>actions in 24 h</span></div>
+            <div className="rp-spark" title="Actions per hour, last 24 h">{hourly.map((v, i) => <i key={i} style={{ height: `${Math.max(6, (v / hmax) * 100)}%`, opacity: v ? 1 : .25 }} />)}</div></div>
+          {(["alert", "task", "sos", "export"] as const).map((c) => (
+            <button key={c} className={"rp-kpi click" + (cat === c ? " on" : "")} onClick={() => setCat(cat === c ? "all" : c)}>
+              <span className={"rp-ic " + c}><Icon name={ACT[c][0]} size={20} /></span><div><b>{cnt(c)}</b><span>{ACT[c][1]} · 24 h</span></div></button>))}
         </div>
-        <div className="card" style={{ marginTop: 14 }}><h2>Audit trail</h2>
-          {!staff ? <p className="muted">Only staff can see the audit trail.</p> : !audit.data ? <Loading error={audit.error} /> : (
-            <div className="table-wrap"><table><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
-              <tbody>{audit.data.slice(0, 100).map((x: any, i: number) => (
-                <tr key={i}><td className="small">{fmtT(x.ts)}</td><td>{x.actor}</td><td>{x.action}</td><td>{x.target}</td>
-                  <td className="small">{typeof x.detail === "object" ? JSON.stringify(x.detail) : x.detail}</td></tr>))}</tbody></table></div>
-          )}
+
+        <div className="rp-main">
+          <div className="card rp-export">
+            <div className="card-head"><h2>Export data</h2></div>
+            <div className="rp-lbl">Manholes <span className="muted">{pick.length ? `${pick.length} selected` : "all"}</span></div>
+            <div className="pick">{all.map((m: string) => <button key={m} className={"pk" + (pick.includes(m) ? " on" : "")} onClick={() => toggle(m)}><b className="mono">{m}</b></button>)}
+              {pick.length > 0 && <button className="pk" onClick={() => setPick([])}>Clear</button>}</div>
+            <div className="rp-lbl">Period</div>
+            <div className="tabs">{[[6, "6 h"], [24, "24 h"], [48, "48 h"], [168, "7 days"]].map(([h, l]) => <button key={h} className={hours === h ? "on" : ""} onClick={() => setHours(Number(h))}>{l}</button>)}</div>
+            <div className="rp-formats">
+              <button className="rp-fmt" disabled={!chosen.length} onClick={csv}>
+                <span className="rp-fmt-ic csv">CSV</span><span><b>Sensor readings</b><span>Every reading for {chosen.length} manhole{chosen.length > 1 ? "s" : ""}, last {hours < 168 ? `${hours} h` : "7 days"}. Opens in Excel.</span></span><Icon name="download" size={18} /></button>
+              <button className="rp-fmt" onClick={pdf}>
+                <span className="rp-fmt-ic pdf">PDF</span><span><b>Status report</b><span>Manholes, open alerts, devices and suggested actions right now. Print or save as PDF.</span></span><Icon name="download" size={18} /></button>
+            </div>
+            {live && <div className="row small" style={{ marginTop: 8 }}>
+              <button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/export.csv", "safesewer_readings.csv")}>{busy === "/export.csv" ? "Downloading…" : "Server CSV (all, 24 h)"}</button>
+              <button className="btn small ghost" disabled={!!busy} onClick={() => serverFile("/report.pdf", "safesewer_report.pdf")}>{busy === "/report.pdf" ? "Downloading…" : "Server PDF"}</button></div>}
+            <p className="small muted" style={{ margin: "auto 0 0" }}>Gas values in exports are raw sensor counts, not ppm. Every export is recorded in the audit trail.</p>
+          </div>
+
+          <div className="card rp-audit">
+            <div className="card-head"><h2>Activity</h2><span className="small muted">who did what, newest first</span><span className="spacer" />
+              <div className="search"><Icon name="search" size={14} /><input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search activity" /></div></div>
+            <div className="tabs" style={{ marginBottom: 8 }}>{Object.entries(ACT).map(([k, [, l]]) => <button key={k} className={cat === k ? "on" : ""} onClick={() => setCat(k)}>{l}</button>)}</div>
+            {!staff ? <p className="muted">Only staff can see the activity log.</p> : !audit.data ? <Loading error={audit.error} /> : !shown.length ? <p className="muted small">Nothing matches.</p> : (
+              <div className="rp-tl">{Object.entries(days).map(([day, items]) => (
+                <div key={day}><div className="rp-day">{day}</div>
+                  {items.map((x: any, i: number) => { const c = actCat(x.action); return (
+                    <div key={i} className="rp-ev">
+                      <span className={"rp-dot " + c}><Icon name={ACT[c][0]} size={13} /></span>
+                      <div className="rp-ev-b"><div><b>{x.actor}</b> {actText(x.action)} {x.target && x.target !== "-" && <span className="mono rp-tgt">{x.target}</span>}</div>
+                        {x.detail && <div className="small muted">{typeof x.detail === "object" ? Object.entries(x.detail).map(([k, v]) => `${k}: ${v}`).join(" · ") : x.detail}</div>}</div>
+                      <span className="small muted nowrap">{new Date(x.ts).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>
+                    </div>); })}
+                </div>))}</div>
+            )}
+          </div>
         </div>
       </div>
       {report && (
