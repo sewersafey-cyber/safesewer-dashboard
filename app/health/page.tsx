@@ -97,7 +97,7 @@ export default function Health() {
           <div className="hx-q"><i style={{ background: "#D97706" }} /><div><b>Draining slowly</b><span>Takes longer than usual to empty after rain: possible silt or partial blockage.</span></div></div>
           <div className="hx-q"><i style={{ background: "#D97706" }} /><div><b>Pipe condition dropping</b><span>Higher water than usual, overflow risk or missing data.</span></div></div>
           <div className="hx-q"><i style={{ background: "#DC2626" }} /><div><b>Act first</b><span>Both: schedule cleaning or inspection.</span></div></div>
-          <p className="small muted" style={{ margin: "auto 0 0" }}>Scores describe pipes and drains, not worker safety. Illustrative, from simulated data.</p>
+          <p className="small muted" style={{ margin: "auto 0 0" }}>Scores describe pipes and drains, not worker safety. Computed from the real node readings; needs days of data before it means much.</p>
         </div>
       </div>
 

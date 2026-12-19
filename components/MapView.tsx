@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { STATUS_COLOR, statusLabel, ago, mhHref } from "./ui";
+import { located } from "@/lib/helpers";
 
 // Bundlers cannot resolve MapLibre's web worker, so it is served from /public (copied from node_modules/maplibre-gl/dist).
 if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -34,7 +35,10 @@ const esc = (v: any) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp
 
 type Mode = "map" | "satellite";
 
-export default function MapView({ manholes }: { manholes: any[] }) {
+
+export default function MapView({ manholes: all }: { manholes: any[] }) {
+  const manholes = located(all);
+  const hasLoc = manholes.length > 0;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Record<string, { mk: maplibregl.Marker; pin: HTMLDivElement; pop: maplibregl.Popup }>>({});
@@ -66,10 +70,10 @@ export default function MapView({ manholes }: { manholes: any[] }) {
   };
 
   useEffect(() => {
-    if (!el.current || map.current) return;
+    if (!el.current || map.current || !hasLoc) return;
     const dark = document.documentElement.dataset.theme === "dark";
     const m = new maplibregl.Map({
-      container: el.current, style: dark ? STYLE.dark : STYLE.light, center: [73.848, 18.53], zoom: 15.5,
+      container: el.current, style: dark ? STYLE.dark : STYLE.light, center: [manholes[0].lon, manholes[0].lat], zoom: 16,
       attributionControl: { compact: true }, cooperativeGestures: false, scrollZoom: false, dragRotate: false, pitchWithRotate: false,
     });
     map.current = m;
@@ -88,11 +92,13 @@ export default function MapView({ manholes }: { manholes: any[] }) {
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(el.current);
     return () => { ro.disconnect(); themeObs.disconnect(); m.remove(); map.current = null; markers.current = {}; fitted.current = false; };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLoc]);
 
   useEffect(() => {
     const m = map.current;
     if (!m || !manholes.length) return;
+    // a manhole that has not got a location yet is simply not drawn
     data.current = manholes;
     const src = m.getSource("flow") as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(flowGeo() as any); else addFlow();
@@ -122,9 +128,13 @@ export default function MapView({ manholes }: { manholes: any[] }) {
       const b = new maplibregl.LngLatBounds();
       manholes.forEach((x) => b.extend([x.lon, x.lat]));
       m.fitBounds(b, { padding: { top: 60, bottom: 80, left: 70, right: 150 }, maxZoom: 17, duration: 0 });
+      m.once("load", () => m.fitBounds(b, { padding: { top: 60, bottom: 80, left: 70, right: 150 }, maxZoom: 17, duration: 0 }));
       fitted.current = true;
     }
-  }, [manholes]);
+  }, [all, hasLoc]);
 
+  if (!manholes.length)
+    return <div id="map" className="map-empty"><div><b>No location yet</b><br /><span className="small muted">
+      The map appears once a node reports a GPS fix (NODE_1 / NODE_2), or an admin sets the manhole&apos;s location.</span></div></div>;
   return <div id="map" ref={el} />;
 }

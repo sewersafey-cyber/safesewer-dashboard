@@ -27,3 +27,6 @@ export async function exportCsv(api: Api, id: string, from: number, to: number) 
   api.post("/audit", { action: "export_csv", target: id, detail: { rows: rd.readings.length } }).catch(() => {});
   return rd.readings.length;
 }
+
+// Manholes whose node has reported a GPS fix (or an admin set a location). No made-up coordinates.
+export const located = (list: any[]) => (list || []).filter((m) => m.lat != null && m.lon != null);

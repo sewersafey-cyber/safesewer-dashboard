@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePoll } from "@/components/AppContext";
 import { Chip, PrioChip, alertText, ago, fmtT, Loading, Empty, mhHref, STATUS_COLOR, TASK_TYPES } from "@/components/ui";
 import Icon from "@/components/Icon";
-import { allSuggestions } from "@/lib/helpers";
+import { allSuggestions, located } from "@/lib/helpers";
 
 const MapView = dynamic(() => import("@/components/MapView"), { ssr: false, loading: () => <div id="map" className="skeleton" /> });
 
@@ -54,7 +54,7 @@ export default function Overview() {
       <div className="overview">
         <div className="card map-card">
           <div className="card-head">
-            <h2>Live map</h2><span className="small muted">Shivajinagar, Pune · {list.length} manholes · dashed line = flow direction</span>
+            <h2>Live map</h2><span className="small muted">{located(list).length} of {list.length} manholes have a GPS location · dashed line = flow direction</span>
             <span className="spacer" />
             <div className="row hide-sm">{["danger", "warning", "no_alert", "offline"].map((s) => <Chip key={s} s={s} />)}</div>
           </div>

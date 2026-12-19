@@ -644,3 +644,6 @@ tr.row-offline td:first-child { box-shadow: inset 3px 0 0 var(--offline, #94A3B8
 [data-theme="dark"] .maplibregl-ctrl-group { background: #1B2235; } [data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1); }
 .maplibregl-ctrl-attrib { font-size: 10px; }
 #map { border-radius: 8px; overflow: hidden; }
+
+/* map placeholder when no node has a GPS fix yet */
+#map.map-empty { display: grid; place-items: center; text-align: center; padding: 24px; background: var(--bg); color: var(--ink); border-radius: 12px; }

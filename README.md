@@ -1,8 +1,8 @@
 # SafeSewer admin dashboard (Next.js)
 
-Owner: Nandkishor. Status: **working demo on SIMULATED data**. Not connected to real sensors. Nothing here has been field tested.
+Owner: Nandkishor. Status: shows **real data only**, from the two sensor nodes (SS-PN-001 at MH-PN-001, SS-PN-002 at MH-PN-002). No simulator, no made-up data. Not field tested.
 
-React + Next.js (App Router, TypeScript), exported as a static website. Charts: Chart.js. Map: Leaflet + OpenStreetMap.
+React + Next.js (App Router, TypeScript), exported as a static website. Charts: Chart.js. Map: MapLibre + OpenFreeMap.
 
 ## Run on your laptop
 ```bash
@@ -19,15 +19,12 @@ npx serve out      # preview it
 ## Login and roles
 - Everyone signs in at `/login/`. Staff roles: **admin** and **supervisor** (same rights on the dashboard). Cleaners (workers) use the mobile app and cannot sign in here.
 - Live backend: the first admin is `admin`, with the password set by `ADMIN_PASSWORD` on the backend server.
-- Built-in simulator: demo accounts `admin / admin123` and `supervisor / super123` (simulator only).
 - The token is kept in the browser and sent as `Authorization: Bearer …`. If the server says 401, the site logs out and returns to the login page. **The server enforces the roles.** Hiding buttons in the website is not security.
 
 ## Data source
 - **Live backend** (default): `https://safesewer-backend-one8.onrender.com/api/v1`. Change it with the `NEXT_PUBLIC_API_BASE` environment variable at build time, or add `?api=<url>` to the page address once.
   It is a free server that sleeps after 15 minutes idle. Open the site about a minute before recording. The top bar shows "backend not answering yet… retrying" while it wakes.
-- **Built-in simulator**: pick "Built-in simulator" under *Data source* on the left, or open `?source=sim`. Works offline, good for practising the video. It also has a "Node offline" scenario.
-
-The choice is remembered in the browser. Both modes show SIMULATED tags.
+- The map only shows a manhole once its node has sent a GPS fix (or an admin set its location through the backend's `PATCH /manholes/{id}`). Until then the map says "No location yet". No coordinates are hardcoded.
 
 ## Pages
 Overview & map · Manholes · Manhole profile (`/manhole/?id=MH-PN-002`) · Alerts · Tasks & workers · Which changed first · DRP & SHI · Methane hotspots · Before / after · Device health · Reports & audit (CSV, PDF via print, audit trail).
@@ -44,7 +41,7 @@ Overview & map · Manholes · Manhole profile (`/manhole/?id=MH-PN-002`) · Aler
 - Alert limits come from the backend (`/config/limits`), fixed by the team, never learned. `lib/config.ts` only holds a fallback copy.
 
 ## Code map
-- `app/` one folder per page, `app/layout.tsx` wraps everything in `components/Shell.tsx` (top bar, menu, demo controls, safety footer).
+- `app/` one folder per page, `app/layout.tsx` wraps everything in `components/Shell.tsx` (top bar, menu, safety footer).
 - `components/AppContext.tsx` API client + 5-second polling (`usePoll`).
-- `lib/api.ts` live/simulator switch. `lib/mock-api.js` the built-in simulator (same API shapes as the backend, contract v0.3).
+- `lib/api.ts` client for the live backend (contract v0.7).
 - `components/LineChart.tsx`, `components/MapView.tsx`, `components/Scores.tsx` (DRP/SHI, follows `SCORES_CONTRACT.md`).

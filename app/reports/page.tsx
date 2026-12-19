@@ -23,7 +23,7 @@ export default function Reports() {
   const [busy, setBusy] = useState<string | null>(null);
   const id = mh || list.data?.[0]?.id;
 
-  const live = api.source === "live"; // the simulator has no server files
+  const live = true; // all exports come from the live backend
   async function serverFile(path: string, filename: string) {
     setBusy(path);
     try { await api.download(path, filename); toast("Downloaded " + filename); }

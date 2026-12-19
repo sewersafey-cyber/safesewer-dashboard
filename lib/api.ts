@@ -1,29 +1,17 @@
-// Talks to the live backend, or to the built-in simulator (for video practice).
-// Choice is kept in the browser (localStorage). URL ?source=sim or ?source=live, or ?api=<url>, override it.
+// Talks to the live backend only. All data comes from the two real sensor nodes (no simulator).
+// ?api=<url> once in the address overrides the backend address (kept in the browser).
 import { DEFAULT_API_BASE } from "./config";
-import { createMock } from "./mock-api";
 import { clearSession, getToken } from "./auth";
 
-export type Source = "live" | "sim";
-let mock: { handle: (m: string, p: string, b?: any, t?: string | null) => Promise<any> } | null = null;
+export type Source = "live";
 
 export function readSource(): { source: Source; base: string } {
   if (typeof window === "undefined") return { source: "live", base: DEFAULT_API_BASE };
   const q = new URLSearchParams(window.location.search);
   const api = q.get("api");
   if (api) localStorage.setItem("ss_api", api.replace(/\/$/, ""));
-  const src = q.get("source");
-  if (src === "sim" || src === "live") localStorage.setItem("ss_source", src);
-  return {
-    source: (localStorage.getItem("ss_source") as Source) || "live",
-    base: localStorage.getItem("ss_api") || DEFAULT_API_BASE,
-  };
-}
-
-export function setSource(s: Source) {
-  localStorage.setItem("ss_source", s);
-  clearSession(); // a login belongs to one data source
-  window.location.reload();
+  localStorage.removeItem("ss_source"); // the old simulator choice no longer exists
+  return { source: "live", base: localStorage.getItem("ss_api") || DEFAULT_API_BASE };
 }
 
 export class ApiError extends Error { status: number; constructor(status: number, msg: string) { super(msg); this.status = status; } }
@@ -52,14 +40,6 @@ export function makeApi(source: Source, base: string) {
   async function call(method: string, path: string, body?: any) {
     const token = getToken();
     const isLogin = path.startsWith("/auth/admin/login");
-    if (source === "sim") {
-      if (!mock) mock = createMock();
-      try { return await mock.handle(method, path, body, token); }
-      catch (e: any) {
-        if (e.status === 401 && !isLogin) onUnauthorized();
-        throw new ApiError(e.status || 500, e.message);
-      }
-    }
     const headers: Record<string, string> = {};
     if (body) headers["Content-Type"] = "application/json";
     if (token) headers["Authorization"] = "Bearer " + token;
@@ -77,6 +57,7 @@ export function makeApi(source: Source, base: string) {
     base,
     get: (p: string) => call("GET", p),
     post: (p: string, b?: any) => call("POST", p, b || {}),
+    patch: (p: string, b?: any) => call("PATCH", p, b || {}),
     download,
   };
 }
