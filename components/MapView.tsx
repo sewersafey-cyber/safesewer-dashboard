@@ -1,60 +1,129 @@
 "use client";
 import { useEffect, useRef } from "react";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { STATUS_COLOR, statusLabel, ago, mhHref } from "./ui";
+
+// Bundlers cannot resolve MapLibre's web worker, so it is served from /public (copied from node_modules/maplibre-gl/dist).
+if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+
+// Free vector basemaps from OpenFreeMap (OpenStreetMap data, no API key, no usage limit).
+// Satellite: Esri World Imagery raster tiles (free with attribution).
+const STYLE = {
+  light: "https://tiles.openfreemap.org/styles/liberty",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+};
+const SATELLITE: any = {
+  version: 8,
+  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  sources: {
+    sat: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
+    ref: { type: "raster", tileSize: 256, maxzoom: 19,
+      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"] },
+  },
+  layers: [{ id: "sat", type: "raster", source: "sat" }, { id: "ref", type: "raster", source: "ref" }],
+};
 
 // Small white glyph inside each pin, so status is not shown by colour alone.
 const GLYPH: Record<string, string> = {
   danger: "M12 4 3 19h18L12 4Zm0 6v4m0 3v.01", warning: "M12 7v6m0 4v.01", no_alert: "m6 12 4 4 8-8", offline: "M5 5l14 14M19 5 5 19",
 };
 const glyph = (s: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${GLYPH[s] || GLYPH.offline}"/></svg>`;
-
 const esc = (v: any) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as any)[c]);
+
+type Mode = "map" | "satellite";
 
 export default function MapView({ manholes }: { manholes: any[] }) {
   const el = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const markers = useRef<Record<string, L.Marker>>({});
-  const lines = useRef<L.LayerGroup | null>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const markers = useRef<Record<string, { mk: maplibregl.Marker; pin: HTMLDivElement; pop: maplibregl.Popup }>>({});
+  const data = useRef<any[]>([]);
+  const mode = useRef<Mode>("map");
+  const fitted = useRef(false);
+
+  const flowGeo = () => ({
+    type: "FeatureCollection",
+    features: data.current.flatMap((mh) => (mh.downstream || []).map((d: string) => data.current.find((x) => x.id === d)).filter(Boolean)
+      .map((t: any) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[mh.lon, mh.lat], [t.lon, t.lat]] } }))),
+  });
+  // (Re)add the flow-direction lines after every style change.
+  const addFlow = () => {
+    const m = map.current;
+    if (!m || !m.isStyleLoaded() || m.getSource("flow")) return;
+    const dark = mode.current === "satellite" || document.documentElement.dataset.theme === "dark";
+    m.addSource("flow", { type: "geojson", data: flowGeo() as any });
+    m.addLayer({ id: "flow-casing", type: "line", source: "flow", paint: { "line-color": dark ? "#0F172A" : "#FFFFFF", "line-width": 7, "line-opacity": 0.7 }, layout: { "line-cap": "round" } });
+    m.addLayer({ id: "flow", type: "line", source: "flow", paint: { "line-color": dark ? "#2DD4BF" : "#0B5E64", "line-width": 3.5, "line-dasharray": [2, 1.6] }, layout: { "line-cap": "round" } });
+  };
+  const setStyle = () => {
+    const m = map.current;
+    if (!m) return;
+    const dark = document.documentElement.dataset.theme === "dark";
+    m.setStyle(mode.current === "satellite" ? SATELLITE : dark ? STYLE.dark : STYLE.light);
+    el.current?.classList.toggle("sat", mode.current === "satellite");
+    el.current?.querySelectorAll(".map-switch button").forEach((b) => b.classList.toggle("on", (b as HTMLElement).dataset.mode === mode.current));
+  };
 
   useEffect(() => {
     if (!el.current || map.current) return;
-    map.current = L.map(el.current, { scrollWheelZoom: false }).setView([18.53, 73.848], 16);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map.current);
-    lines.current = L.layerGroup().addTo(map.current);
-    const ro = new ResizeObserver(() => map.current?.invalidateSize());
+    const dark = document.documentElement.dataset.theme === "dark";
+    const m = new maplibregl.Map({
+      container: el.current, style: dark ? STYLE.dark : STYLE.light, center: [73.848, 18.53], zoom: 15.5,
+      attributionControl: { compact: true }, cooperativeGestures: false, scrollZoom: false, dragRotate: false, pitchWithRotate: false,
+    });
+    map.current = m;
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    // Map / Satellite switch
+    const sw = document.createElement("div");
+    sw.className = "map-switch maplibregl-ctrl";
+    sw.innerHTML = `<button data-mode="map" class="on">Map</button><button data-mode="satellite">Satellite</button>`;
+    sw.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { mode.current = (b as HTMLElement).dataset.mode as Mode; setStyle(); }));
+    m.addControl({ onAdd: () => sw, onRemove: () => sw.remove() } as any, "top-right");
+    m.on("styledata", addFlow);
+    m.on("load", addFlow);
+    // Follow the dashboard's light / dark theme.
+    const themeObs = new MutationObserver(() => mode.current === "map" && setStyle());
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const ro = new ResizeObserver(() => m.resize());
     ro.observe(el.current);
-    return () => { ro.disconnect(); map.current?.remove(); map.current = null; markers.current = {}; };
+    return () => { ro.disconnect(); themeObs.disconnect(); m.remove(); map.current = null; markers.current = {}; fitted.current = false; };
   }, []);
 
   useEffect(() => {
     const m = map.current;
     if (!m || !manholes.length) return;
-    const first = Object.keys(markers.current).length === 0;
-    lines.current!.clearLayers();
-    for (const mh of manholes) for (const d of mh.downstream || []) {
-      const t = manholes.find((x) => x.id === d);
-      if (t) L.polyline([[mh.lat, mh.lon], [t.lat, t.lon]], { color: "#0B5E64", weight: 3, opacity: 0.7, dashArray: "6 6" }).addTo(lines.current!);
-    }
+    data.current = manholes;
+    const src = m.getSource("flow") as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(flowGeo() as any); else addFlow();
     for (const mh of manholes) {
-      const icon = L.divIcon({ className: "", iconSize: [28, 28],
-        html: `<div class="mh-marker" style="width:28px;height:28px;background:${STATUS_COLOR[mh.status] || "#64748B"}">${glyph(mh.status)}</div>` });
       const g = mh.latest?.gas_raw || {};
-      const popup = `<b>${esc(mh.id)}</b> ${mh.simulated ? '<span class="tag-sim">SIMULATED</span>' : ""}<br>${esc(mh.name)}<br>
-        <span class="status ${esc(mh.status)}">${statusLabel(mh.status)}</span><br>
-        Water level: ${mh.latest?.water_level_cm == null ? "no reading" : Number(mh.latest.water_level_cm).toFixed(1) + " cm"}<br>
-        MQ-136 / MQ-7 / MQ-4 raw: ${g.mq136 ?? "-"} / ${g.mq7 ?? "-"} / ${g.mq4 ?? "-"}<br>Last seen ${ago(mh.last_seen)}<br>
-        <a href="${mhHref(mh.id)}">Open profile →</a>`;
-      if (!markers.current[mh.id]) {
-        markers.current[mh.id] = L.marker([mh.lat, mh.lon], { icon }).addTo(m).bindTooltip(mh.id, { permanent: true, direction: "right", offset: [12, 0], className: "mh-label" });
-        markers.current[mh.id].bindPopup(popup);
+      const html = `<div class="mp-pop"><b>${esc(mh.id)}</b> ${mh.simulated ? '<span class="tag-sim">SIMULATED</span>' : ""}<div class="muted">${esc(mh.name)}</div>
+        <span class="status ${esc(mh.status)}">${statusLabel(mh.status)}</span>
+        <div>Water level: <b>${mh.latest?.water_level_cm == null ? "no reading" : Number(mh.latest.water_level_cm).toFixed(1) + " cm"}</b></div>
+        <div class="muted">Gas raw (not ppm): ${g.mq136 ?? "-"} / ${g.mq7 ?? "-"} / ${g.mq4 ?? "-"} · ${ago(mh.last_seen)}</div>
+        <a href="${mhHref(mh.id)}">Open manhole →</a></div>`;
+      let e = markers.current[mh.id];
+      if (!e) {
+        const wrap = document.createElement("div");
+        wrap.className = "mp-marker";
+        wrap.innerHTML = `<div class="mh-marker"></div><span class="mp-label">${esc(mh.id)}</span>`;
+        const pin = wrap.firstElementChild as HTMLDivElement;
+        const pop = new maplibregl.Popup({ offset: 18, closeButton: false, maxWidth: "260px" });
+        const mk = new maplibregl.Marker({ element: wrap, anchor: "left", offset: [-14, 0] }).setLngLat([mh.lon, mh.lat]).setPopup(pop).addTo(m);
+        e = markers.current[mh.id] = { mk, pin, pop };
       }
-      const mk = markers.current[mh.id];
-      mk.setIcon(icon);
-      mk.setPopupContent(popup);
+      e.pin.style.background = STATUS_COLOR[mh.status] || "#64748B";
+      e.pin.className = "mh-marker" + (mh.status === "danger" ? " pulse" : "");
+      e.pin.innerHTML = glyph(mh.status);
+      e.pop.setHTML(html);
     }
-    if (first) m.fitBounds(manholes.map((x) => [x.lat, x.lon]) as any, { padding: [40, 40] });
+    if (!fitted.current) {
+      const b = new maplibregl.LngLatBounds();
+      manholes.forEach((x) => b.extend([x.lon, x.lat]));
+      m.fitBounds(b, { padding: { top: 60, bottom: 80, left: 70, right: 150 }, maxZoom: 17, duration: 0 });
+      fitted.current = true;
+    }
   }, [manholes]);
 
   return <div id="map" ref={el} />;
