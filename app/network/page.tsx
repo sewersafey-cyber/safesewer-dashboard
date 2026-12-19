@@ -1,4 +1,5 @@
 "use client";
+import Icon from "@/components/Icon";
 import { usePoll } from "@/components/AppContext";
 import { fmtHM, fmtT, Legend, Loading, SERIES } from "@/components/ui";
 import LineChart from "@/components/LineChart";
@@ -25,8 +26,7 @@ export default function Network() {
   });
   return (
     <>
-      <h1>Which manhole changed first?</h1>
-      <p className="sub">When several manholes react to one event, the first one to change shows where the problem may start. This is a hint for inspection, not proof of the cause.</p>
+      <p className="hint"><Icon name="info" size={14} />The first manhole to change during an event hints where a problem may start. A hint for inspection, not proof.</p>
       {!data ? <Loading error={error} /> : <Body {...data} />}
     </>
   );
@@ -62,9 +62,9 @@ function Body({ fc, chain, sets, from, to, color }: any) {
           {fc.event_window ? <LineChart datasets={ds} yTitle="water level (cm)" yMin={0} xMin={from} xMax={to} markers={markers} height={280} /> : <p className="muted">No event to show.</p>}
         </div>
         <div className="card"><h2>Order of first change</h2>
-          <table><thead><tr><th>#</th><th>Manhole</th><th>First change</th><th>Signal</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>#</th><th>Manhole</th><th>First change</th><th>Signal</th></tr></thead>
             <tbody>{fc.order.map((o: any) => <tr key={o.manhole_id}><td>{rank[o.manhole_id] || "-"}</td><td>{o.manhole_id}</td>
-              <td className="small">{o.first_change_at ? fmtT(o.first_change_at) : "no change"}</td><td className="small">{o.first_change_at ? sig(o) : ""}</td></tr>)}</tbody></table>
+              <td className="small">{o.first_change_at ? fmtT(o.first_change_at) : "no change"}</td><td className="small">{o.first_change_at ? sig(o) : ""}</td></tr>)}</tbody></table></div>
         </div>
       </div>
     </>

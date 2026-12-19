@@ -9,7 +9,7 @@ export function DrpView({ d }: { d: any }) {
     return <><div className="score muted">—</div><p>{msg}</p></>;
   }
   const notDrained = ev.recovery_status === "not_recovered";
-  const col = d.score > 60 ? "#dc3c3d" : d.score > 30 ? "#e0a000" : SERIES[0];
+  const col = d.score > 60 ? "#DC2626" : d.score > 30 ? "#D97706" : SERIES[0];
   return (
     <>
       <div className="score">{Math.round(d.score)}<span className="small muted"> / 100</span></div>
@@ -30,15 +30,31 @@ export function ShiView({ s }: { s: any }) {
     return <><div className="score muted">—</div><p>Insufficient data. SHI is not shown when sensor data is poor.</p>{(s?.reasons || []).map((r: any, i: number) => <p key={i} className="small">{r.text}</p>)}</>;
   return (
     <>
-      <div className="score">{s.score}<span className="small muted"> / 100{s.status === "partial" ? " (still learning drain times)" : ""}</span></div>
-      <p className="small muted">Higher = better operating condition. Not about worker safety.</p>
+      <div className="gauge">
+        <Ring v={s.score} />
+        <div><div className="small strong">Sewer Health Index, 0 to 100</div>
+          <div className="small muted">Higher = better pipe / drain condition. Not about worker safety.{s.status === "partial" ? " Still learning drain times." : ""}</div></div>
+      </div>
       {Object.entries(s.components || {}).map(([k, v]: [string, any]) => (
         <div key={k}>
           <div className="small">{NAMES[k] || k} ({Math.round((s.weights?.[k] || 0) * 100)}%): {Math.round(v)}</div>
-          <div className="bar" style={{ marginBottom: 5 }}><span style={{ width: `${v}%`, background: v > 60 ? "#dc3c3d" : v > 30 ? "#e0a000" : "#8a8f98" }} /></div>
+          <div className="bar" style={{ marginBottom: 5 }}><span style={{ width: `${v}%`, background: v > 60 ? "#DC2626" : v > 30 ? "#D97706" : "#64748B" }} /></div>
         </div>
       ))}
       {(s.reasons || []).length > 0 && (<><div className="small strong" style={{ marginTop: 6 }}>Why</div>{s.reasons.map((r: any, i: number) => <div key={i} className="small">• {r.text}</div>)}</>)}
     </>
+  );
+}
+
+/** SHI ring gauge: 0-40 red, 41-70 amber, 71-100 green (pipe condition only). */
+export function Ring({ v, size = 88 }: { v: number; size?: number }) {
+  const r = 36, c = 2 * Math.PI * r, col = v <= 40 ? "#DC2626" : v <= 70 ? "#D97706" : "#16A34A";
+  return (
+    <svg width={size} height={size} viewBox="0 0 88 88" role="img" aria-label={`SHI ${v} of 100`} style={{ flex: "none" }}>
+      <circle cx="44" cy="44" r={r} fill="none" stroke="var(--line)" strokeWidth="9" />
+      <circle cx="44" cy="44" r={r} fill="none" stroke={col} strokeWidth="9" strokeLinecap="round"
+        strokeDasharray={`${(Math.max(0, Math.min(100, v)) / 100) * c} ${c}`} transform="rotate(-90 44 44)" />
+      <text x="44" y="50" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--ink)" style={{ fontFamily: "var(--font-head)" }}>{Math.round(v)}</text>
+    </svg>
   );
 }
