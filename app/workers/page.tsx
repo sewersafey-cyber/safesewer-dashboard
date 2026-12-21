@@ -19,6 +19,7 @@ export default function Workers() {
   const { api, toast } = useApp();
   const list = usePoll((a) => a.get("/workers"), [], { live: false });
   const sms = usePoll((a) => a.get("/sms/status").catch(() => null), [], { live: false });
+  const sec = usePoll((a) => a.get("/config/security").catch(() => null), [], { live: false });
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -85,6 +86,26 @@ export default function Workers() {
           </div>
         ))}
       </div>
+
+      {sec.data && (() => {
+        const c = sec.data;
+        const items: [boolean, string, string][] = [
+          [!!c.supervisor_phone_set, "Admin SMS number (SUPERVISOR_PHONE) set", "Add SUPERVISOR_PHONE in Render → Environment."],
+          [!!c.sms_ready, "Real SMS switched on", "Set SMS_PROVIDER=android and the SMS Gateway values (steps above)."],
+          [!c.device_keys_default, "Sensor node keys changed from the public defaults", "Anyone could post fake readings. Change DEVICE_KEYS in Render and in both nodes' secrets.h together."],
+          [!!c.app_secret_set, "APP_SECRET set (logins survive restarts)", "Set a long random APP_SECRET in Render."],
+          [!!c.admin_password_set, "Admin password set", "Set a long ADMIN_PASSWORD in Render."],
+        ];
+        return (
+          <div className="card" style={{ marginBottom: 14 }}>
+            <div className="card-head"><Icon name="info" size={18} /><h2>Server setup check</h2><span className="small muted">From the live server. No secret values are shown.</span></div>
+            <div className="stack" style={{ gap: 6 }}>{items.map(([ok, l, fix]) => (
+              <div key={l} className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+                {ok ? <Chip s="no_alert" label="OK" /> : <Chip s="warning" label="To do" />}
+                <span className="small"><b>{l}</b>{!ok && <span className="muted"> · {fix}</span>}</span>
+              </div>))}</div>
+          </div>);
+      })()}
 
       {form && (
         <div className="card newtask" style={{ marginBottom: 14 }}>
