@@ -1,6 +1,6 @@
 "use client";
 // Cleaners: add / edit the people who sign in to the mobile app (phone + password),
-// send a test SMS to check each number, and see whether real SMS is switched on.
+// block unknown sign-ups, and check the server setup.
 import { useState } from "react";
 import { useApp, usePoll } from "@/components/AppContext";
 import { Chip, Loading, PageHead } from "@/components/ui";
@@ -18,12 +18,10 @@ const plus91 = (s: string) => { const d = digits(s); return d.length === 10 ? "+
 export default function Workers() {
   const { api, toast } = useApp();
   const list = usePoll((a) => a.get("/workers"), [], { live: false });
-  const sms = usePoll((a) => a.get("/sms/status").catch(() => null), [], { live: false });
   const sec = usePoll((a) => a.get("/config/security").catch(() => null), [], { live: false });
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [tests, setTests] = useState<Record<string, any>>({});
 
   const set = (k: keyof Form) => (e: any) => setForm({ ...(form as Form), [k]: e.target.value });
   const editing = !!form?.id;
@@ -46,52 +44,19 @@ export default function Workers() {
     } finally { setBusy(false); }
   }
 
-  async function testSms(id: string) {
-    setTests((t) => ({ ...t, [id]: { status: "sending" } }));
-    try {
-      const r = await api.post(`/workers/${encodeURIComponent(id)}/test-sms`, {});
-      setTests((t) => ({ ...t, [id]: r }));
-      sms.reload();
-    } catch (e: any) {
-      setTests((t) => ({ ...t, [id]: { status: "error", error: String(e.message || e) } }));
-    }
-  }
-
-  const s = sms.data;
   const workers = list.data || [];
 
   return (
     <>
-      <PageHead title="Cleaners" sub="People who sign in to the cleaner app with their phone number and password. Alert SMS go to these numbers.">
+      <PageHead title="Cleaners" sub="People who sign in to the cleaner app with their phone number and password.">
         <button className="btn" onClick={() => { setErr(null); setForm(form && !form.id ? null : { ...EMPTY }); }}>
           <Icon name="plus" size={16} />{form && !form.id ? "Close form" : "Add cleaner"}</button>
       </PageHead>
 
-      <div className={"card sms-card" + (s?.ready ? " ok" : " off")} style={{ marginBottom: 14 }}>
-        <div className="card-head"><Icon name="sms" size={18} /><h2>SMS alerts</h2>
-          {s ? (s.ready ? <Chip s="no_alert" label="Real SMS on" /> : <Chip s="warning" label="Not sending real SMS" />) : <span className="small muted">Checking…</span>}
-        </div>
-        {s && (s.ready ? (
-          <p className="small" style={{ margin: 0 }}>Sending through <b>{s.provider === "android" ? "SMS Gateway for Android (your SIM phone)" : s.provider}</b>.
-            {s.last_delivery && <> Last SMS: <b>{s.last_delivery.status}</b>{s.last_delivery.error ? ` (${s.last_delivery.error})` : ""}.</>} The sender phone must stay on, charged and online.</p>
-        ) : (
-          <div className="small">
-            <p style={{ margin: "0 0 6px" }}>The server only writes SMS to its log (provider: <b>{s.provider}</b>). To send real SMS for free:</p>
-            <ol style={{ margin: 0, paddingLeft: 18 }}>
-              <li>On a spare Android phone with a SIM, install <b>SMS Gateway for Android</b> (sms-gate.app) and switch on <b>Cloud server</b>. Note its username and password (don&apos;t paste them in chat).</li>
-              <li>Below, change every cleaner&apos;s number to their <b>real</b> number first (demo numbers are never texted).</li>
-              <li>In Render → safesewer-backend → Environment set <code>SMS_PROVIDER=android</code>, <code>SMS_GATEWAY_URL=https://api.sms-gate.app/3rdparty/v1/message</code>, <code>SMS_GATEWAY_USER</code>, <code>SMS_GATEWAY_PASS</code>, and <code>SUPERVISOR_PHONE</code>. Save; the server restarts.</li>
-              <li>Press <b>Test SMS</b> next to a cleaner.</li>
-            </ol>
-          </div>
-        ))}
-      </div>
-
       {sec.data && (() => {
         const c = sec.data;
         const items: [boolean, string, string][] = [
-          [!!c.supervisor_phone_set, "Admin SMS number (SUPERVISOR_PHONE) set", "Add SUPERVISOR_PHONE in Render → Environment."],
-          [!!c.sms_ready, "Real SMS switched on", "Set SMS_PROVIDER=android and the SMS Gateway values (steps above)."],
+          [!!c.supervisor_phone_set, "Admin phone number (SUPERVISOR_PHONE) set", "Add SUPERVISOR_PHONE in Render → Environment."],
           [!c.device_keys_default, "Sensor node keys changed from the public defaults", "Anyone could post fake readings. Change DEVICE_KEYS in Render and in both nodes' secrets.h together."],
           [!!c.app_secret_set, "APP_SECRET set (logins survive restarts)", "Set a long random APP_SECRET in Render."],
           [!!c.admin_password_set, "Admin password set", "Set a long ADMIN_PASSWORD in Render."],
@@ -113,7 +78,7 @@ export default function Workers() {
             <button className="icon-btn" aria-label="Close" onClick={() => setForm(null)}>×</button></div>
           <div className="wk-form">
             <label>Name<input className="pk-input" value={form.name} onChange={set("name")} placeholder="e.g. Ramesh Pawar" /></label>
-            <label>Phone number (sign-in + alert SMS)<input className="pk-input" value={form.phone} onChange={set("phone")} placeholder="10 digits, e.g. 98xxxxxxxx" inputMode="tel" />
+            <label>Phone number (sign-in)<input className="pk-input" value={form.phone} onChange={set("phone")} placeholder="10 digits, e.g. 98xxxxxxxx" inputMode="tel" />
               {form.phone && !phoneOk(form.phone) && <span className="bad">Enter 10 digits</span>}</label>
             <label>{editing ? "New password (leave empty to keep)" : "Password (4-6 digits)"}
               <input className="pk-input" value={form.pin} onChange={set("pin")} placeholder="1234" inputMode="numeric" maxLength={6} />
@@ -121,7 +86,7 @@ export default function Workers() {
               {form.pin && !pinOk(form.pin) && <span className="bad">4 to 6 digits</span>}</label>
             <label>App language<select className="pk-input" value={form.lang} onChange={set("lang")}>
               {Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-            <label>Supervisor phone (SOS SMS)<input className="pk-input" value={form.supervisor_phone} onChange={set("supervisor_phone")} placeholder="10 digits" inputMode="tel" /></label>
+            <label>Supervisor phone<input className="pk-input" value={form.supervisor_phone} onChange={set("supervisor_phone")} placeholder="10 digits" inputMode="tel" /></label>
           </div>
           {err && <div className="nt-warn" style={{ marginTop: 10 }}><Icon name="danger" size={16} />{err}</div>}
           <div className="nt-foot">
@@ -135,9 +100,8 @@ export default function Workers() {
       {!list.data ? <Loading error={list.error} /> : (
         <div className="card">
           <div className="table-wrap"><table>
-            <thead><tr><th>Cleaner</th><th>Account</th><th>Phone (sign-in)</th><th>Language</th><th>Supervisor</th><th>Test SMS</th><th></th></tr></thead>
+            <thead><tr><th>Cleaner</th><th>Account</th><th>Phone (sign-in)</th><th>Language</th><th>Supervisor</th><th></th></tr></thead>
             <tbody>{workers.map((w: any) => {
-              const t = tests[w.id];
               const demo = DEMO.includes(w.phone);
               return (
                 <tr key={w.id}>
@@ -147,14 +111,6 @@ export default function Workers() {
                   <td style={{ whiteSpace: "nowrap" }}>{w.phone}{demo && <><br /><Chip s="warning" label="Demo number: change it" /></>}</td>
                   <td>{LANG[w.lang] || w.lang}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{w.supervisor_phone || "-"}</td>
-                  <td>
-                    <button className="btn small ghost" disabled={t?.status === "sending"} onClick={() => testSms(w.id)}><Icon name="sms" size={14} />Test SMS</button>
-                    {t && t.status !== "sending" && <div className="small" style={{ marginTop: 4 }}>
-                      {t.status === "sent" || t.status === "queued" ? <span style={{ color: "var(--ok-fg)" }}>Sent to {t.to}. Check that phone.</span>
-                        : t.status === "logged_only" ? <span className="muted">Only logged (real SMS is off)</span>
-                        : t.status === "blocked_demo_number" ? <span className="muted">Not sent: demo number</span>
-                        : <span style={{ color: "var(--danger)" }}>{t.status}{t.error ? `: ${t.error}` : ""}</span>}</div>}
-                  </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <button className="btn small ghost" onClick={() => { setErr(null); setForm({ id: w.id, name: w.name, phone: w.phone, pin: "", lang: w.lang || "mr", supervisor_phone: w.supervisor_phone || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>{" "}
                     <a className="btn small ghost" href={`tel:${w.phone}`}><Icon name="phone" size={14} />Call</a>{" "}

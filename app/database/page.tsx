@@ -11,7 +11,6 @@ const TABLES: [string, string, string][] = [
   ["visit_locations", "Phone locations", "Live phone location during a visit (max 1 per 15 s)."],
   ["emergencies", "SOS", "Every SOS from the app."],
   ["alerts", "Alerts", "Danger / warning alerts raised by the server rules."],
-  ["sms_deliveries", "SMS sent", "Every SMS the server sent or logged. Numbers masked."],
   ["workers", "Cleaners", "Accounts. Passwords are stored only as a hash and never shown."],
   ["sensor_readings", "Sensor readings", "Raw readings uploaded by the nodes."],
   ["audit", "Audit log", "Who did what, when."],

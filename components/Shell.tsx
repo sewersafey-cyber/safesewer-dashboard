@@ -18,7 +18,7 @@ const NAV: [string, NavItem[]][] = [
   ]],
   ["Operations", [
     { href: "/tasks/", label: "Tasks & workers", icon: "tasks" },
-    { href: "/workers/", label: "Cleaners & SMS", icon: "users" },
+    { href: "/workers/", label: "Cleaners", icon: "users" },
     { href: "/devices/", label: "Device health", icon: "device" },
   ]],
   ["Analytics", [
