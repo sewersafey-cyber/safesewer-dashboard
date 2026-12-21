@@ -647,3 +647,15 @@ tr.row-offline td:first-child { box-shadow: inset 3px 0 0 var(--offline, #94A3B8
 
 /* map placeholder when no node has a GPS fix yet */
 #map.map-empty { display: grid; place-items: center; text-align: center; padding: 24px; background: var(--bg); color: var(--ink); border-radius: 12px; }
+
+/* Site visits: pop-ups for each QR check-in, "On site now" */
+.visit-pops { position: fixed; right: 20px; bottom: 20px; z-index: 2100; display: flex; flex-direction: column; gap: 10px; width: 340px; max-width: calc(100vw - 40px); }
+.visit-pop { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--teal-700); border-radius: 10px; box-shadow: var(--shadow-hover); padding: 10px 12px; font-size: 13px; animation: vp-in .25s ease-out; }
+.visit-pop.bad { border-left-color: var(--danger); background: var(--danger-bg); }
+.visit-pop .vp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.visit-pop.bad .vp-head { color: var(--danger); }
+.visit-pop .vp-body { display: flex; flex-direction: column; gap: 2px; }
+.visit-pop .vp-foot { display: flex; gap: 8px; margin-top: 8px; }
+@keyframes vp-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.c-badge { background: var(--teal-100); color: var(--teal-700); border-radius: 99px; padding: 0 8px; font-size: 12px; font-weight: 700; }
+.banner a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }

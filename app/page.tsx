@@ -16,13 +16,16 @@ const bg = (s: string) => `var(--${s === "no_alert" ? "ok" : s}-bg)`;
 export default function Overview() {
   const [tab, setTab] = useState<"mh" | "act" | "tasks">("mh");
   const { data, error } = usePoll(async (api) => {
-    const [list, alerts, tasks, em] = await Promise.all([
+    const [list, alerts, tasks, em, visits] = await Promise.all([
       api.get("/manholes"), api.get("/alerts?status=open"), api.get("/tasks"), api.get("/emergencies").catch(() => []),
+      api.get("/site-visits?status=open").catch(() => []),
     ]);
-    return { list, alerts, tasks, em, sugg: await allSuggestions(api, list) };
+    return { list, alerts, tasks, em, visits, sugg: await allSuggestions(api, list) };
   });
   if (!data) return <Loading error={error} />;
-  const { list, alerts, tasks, em, sugg } = data;
+  const { list, alerts, tasks, em, visits, sugg } = data;
+  const onSite = (visits || []).length;
+  const late = (visits || []).filter((v: any) => v.status === "overdue").length;
 
   const count = (s: string) => list.filter((m: any) => m.status === s).length;
   const sorted = [...list].sort((a: any, b: any) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || (b.open_alerts || 0) - (a.open_alerts || 0) || a.id.localeCompare(b.id));
@@ -36,7 +39,7 @@ export default function Overview() {
     { n: count("warning"), l: "Warning", icon: "warning", color: STATUS_COLOR.warning, bg: bg("warning"), href: "/alerts/" },
     { n: count("no_alert"), l: "No active alert", icon: "check", color: STATUS_COLOR.no_alert, bg: bg("no_alert"), href: "/manholes/" },
     { n: count("offline"), l: "Offline / no data", icon: "offline", color: STATUS_COLOR.offline, bg: bg("offline"), href: "/devices/" },
-    { n: openTasks.length, l: "Open tasks", icon: "tasks", color: "var(--teal-700)", bg: "var(--teal-100)", href: "/tasks/" },
+    { n: onSite, l: late ? `On site · ${late} NOT OUT` : "Cleaners on site", icon: "users", color: late ? STATUS_COLOR.danger : "var(--teal-700)", bg: late ? bg("danger") : "var(--teal-100)", href: "/tasks/#onsite", alarm: late > 0 },
     { n: openSos, l: "Active SOS", icon: "sos", color: STATUS_COLOR.danger, bg: bg("danger"), href: "/tasks/#sos", alarm: openSos > 0 },
   ];
 

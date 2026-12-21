@@ -5,6 +5,7 @@ import { useApp, usePoll } from "@/components/AppContext";
 import { Chip, SimTag, fmtT, ago, Loading, Empty, PageHead, TASK_TYPES, mhHref, SAFETY } from "@/components/ui";
 import Icon from "@/components/Icon";
 import { HOUR } from "@/lib/helpers";
+import { OnSiteNow, VisitLog } from "@/components/SiteVisits";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", mr: "Marathi" };
 const localInput = (ms: number) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -20,7 +21,7 @@ export default function Tasks() {
   const base = usePoll(async (a) => ({ mh: await a.get("/manholes"), workers: await a.get("/workers").catch(() => []) }), [], { live: false });
   const { data, error } = usePoll(async (a) => {
     const [tk, em, ci, al] = await Promise.all([
-      a.get("/tasks"), a.get("/emergencies").catch(() => []), a.get("/checkins").catch(() => []), a.get("/alerts?status=open").catch(() => []),
+      a.get("/tasks"), a.get("/emergencies").catch(() => []), a.get("/site-visits?status=all&limit=100").catch(() => null), a.get("/alerts?status=open").catch(() => []),
     ]);
     return { tk, em, ci, al };
   });
@@ -43,7 +44,7 @@ export default function Tasks() {
 
   const workers = base.data?.workers || [];
   const wName = (id: string) => workers.find((w: any) => w.id === id)?.name || id || "Not assigned";
-  const col = (t: any) => t.status === "done" ? "done" : (data?.ci || []).some((c: any) => c.task_id === t.id) ? "checked_in" : t.status;
+  const col = (t: any) => t.status === "done" ? "done" : (data?.ci || []).some((c: any) => c.task_id === t.id && c.status !== "out") ? "checked_in" : t.status;
   const dangerAt = (mh: string) => (data?.al || []).some((a: any) => a.manhole_id === mh && a.level === "danger");
 
   return (
@@ -103,6 +104,8 @@ export default function Tasks() {
         );
       })()}
 
+      <OnSiteNow visits={data ? data.ci : null} />
+
       {!data ? <Loading error={error} /> : (
         <div className="kanban" style={{ marginBottom: 14 }}>
           {COLS.map(([key, label, hint]) => {
@@ -135,7 +138,9 @@ export default function Tasks() {
               <tbody>{data.em.map((e: any) => (
                 <tr key={e.id} style={e.status === "open" ? { background: "var(--danger-bg)" } : undefined}>
                   <td className="small" style={{ whiteSpace: "nowrap" }}>{fmtT(e.ts)}<br /><span className="muted">{ago(e.ts)}</span></td>
-                  <td>{wName(e.worker_id)} <SimTag x={e} /></td><td style={{ whiteSpace: "nowrap" }}>{e.manhole_id || "-"}</td>
+                  <td>{e.worker_name || wName(e.worker_id)} <SimTag x={e} />{e.status === "open" && (e.worker_phone || workers.find((w: any) => w.id === e.worker_id)?.phone) && <><br /><a className="small" href={`tel:${e.worker_phone || workers.find((w: any) => w.id === e.worker_id)?.phone}`}>Call</a></>}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{e.manhole_id ? <Link href={mhHref(e.manhole_id)}>{e.manhole_id}</Link> : "-"}
+                    {e.lat != null && e.lon != null && <><br /><a className="small" target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lon}#map=18/${e.lat}/${e.lon}`}>Map</a></>}</td>
                   <td>{e.status === "open" ? <Chip s="danger" label="Open" /> : <Chip s="closed" label="Handled" />}</td>
                   <td>{e.status === "open" && <button className="btn small danger" onClick={() => resolve(e.id)}>Mark handled</button>}</td>
                 </tr>))}</tbody></table></div>
@@ -158,6 +163,7 @@ export default function Tasks() {
           ) : <Empty text="Worker list not available." />}
         </div>
       </div>
+      <div style={{ marginTop: 14 }}><VisitLog visits={data ? data.ci : null} /></div>
     </>
   );
 }

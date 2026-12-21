@@ -7,6 +7,7 @@ import { isStaff } from "@/lib/auth";
 import { useApp, usePoll } from "./AppContext";
 import { alertText, fmtHM, fmtT } from "./ui";
 import Icon from "./Icon";
+import { VisitPopups, hm, minsLeft } from "./SiteVisits";
 
 type NavItem = { href: string; label: string; icon: string };
 const NAV: [string, NavItem[]][] = [
@@ -64,8 +65,10 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
   const toggleSide = () => { const c = !collapsed; setCollapsed(c); localStorage.setItem("ss_side", c ? "collapsed" : "open"); };
 
   const status = usePoll(async (a) => {
-    const [open, em] = await Promise.all([a.get("/alerts?status=open"), a.get("/emergencies").catch(() => [])]);
-    return { open, em: (em || []).filter((e: any) => e.status === "open"), at: Date.now() };
+    const [open, em, visits] = await Promise.all([
+      a.get("/alerts?status=open"), a.get("/emergencies").catch(() => []), a.get("/site-visits?status=open").catch(() => null),
+    ]);
+    return { open, em: (em || []).filter((e: any) => e.status === "open"), visits: visits as any[] | null, at: Date.now() };
   });
   const s = status.data;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/manholes/" && path.startsWith("/manhole/")));
@@ -74,6 +77,9 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
   const crumb = path.startsWith("/manhole/") ? "Monitor / Manholes" : here ? here.group : "";
   const danger = (s?.open || []).filter((a: any) => a.level === "danger");
   const dangerMh = Array.from(new Set(danger.map((a: any) => a.manhole_id)));
+  const overdue = (s?.visits || []).filter((v: any) => v.status === "overdue");
+  const sos = s?.em[0];
+  const sosMap = sos && sos.lat != null && sos.lon != null ? `https://www.openstreetmap.org/?mlat=${sos.lat}&mlon=${sos.lon}#map=18/${sos.lat}/${sos.lon}` : null;
 
   async function resolve(id: any) { await api.post(`/emergencies/${id}/resolve`, {}); toast("SOS marked handled and logged"); refresh(); }
 
@@ -113,7 +119,7 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
         </div>
       </nav>
 
-      <div className="content" style={{ ["--banners" as any]: `${((s?.em.length || 0) > 0 ? 36 : 0) + (dangerMh.length > 0 ? 36 : 0) + (status.error ? 36 : 0)}px` }}>
+      <div className="content" style={{ ["--banners" as any]: `${((s?.em.length || 0) > 0 ? 36 : 0) + (dangerMh.length > 0 ? 36 : 0) + (overdue.length > 0 ? 36 : 0) + (status.error ? 36 : 0)}px` }}>
         <header className="topbar">
           <button className="icon-btn menu-btn" onClick={() => setDrawer(true)} aria-label="Open menu"><Icon name="menu" size={18} /></button>
           <div className="title">
@@ -136,11 +142,26 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
           </div>
         </header>
 
-        {s && s.em.length > 0 && (
+        {sos && (
           <div className="banner sos" role="alert">
             <Icon name="sos" size={16} />
-            <span className="grow">SOS from {s.em[0].worker_id} near {s.em[0].manhole_id || "unknown manhole"} · {fmtT(s.em[0].ts)}. Call the worker and supervisor now.</span>
-            <button className="btn small" onClick={() => resolve(s.em[0].id)}>Mark handled</button>
+            <span className="grow">SOS from {sos.worker_name || sos.worker_id} ({sos.worker_id}) at {sos.manhole_id || "unknown manhole"} · {fmtT(sos.ts)}. Call now.</span>
+            {sos.worker_phone && <a className="btn small" href={`tel:${sos.worker_phone}`}><Icon name="phone" size={14} />Call</a>}
+            {sosMap && <a href={sosMap} target="_blank" rel="noopener noreferrer">Open location</a>}
+            {sos.manhole_id && <Link href={`/manhole/?id=${encodeURIComponent(sos.manhole_id)}`}>Manhole</Link>}
+            <button className="btn small" onClick={() => resolve(sos.id)}>Mark handled</button>
+          </div>
+        )}
+        {overdue.length > 0 && (
+          <div className="banner danger" role="alert">
+            <Icon name="danger" size={16} />
+            <span className="grow">
+              CLEANER NOT OUT: {overdue[0].worker_name || overdue[0].worker_id} ({overdue[0].worker_id}) at {overdue[0].manhole_id} since {hm(overdue[0].checkin_at)}
+              {(() => { const l = minsLeft(overdue[0]); return l != null && l < 0 ? `, ${-l} min late` : ""; })()}
+              {overdue.length > 1 ? ` (+${overdue.length - 1} more)` : ""}. Call now.
+            </span>
+            {overdue[0].worker_phone && <a className="btn small" href={`tel:${overdue[0].worker_phone}`}><Icon name="phone" size={14} />Call</a>}
+            <Link href="/tasks/#onsite">On site now</Link>
           </div>
         )}
         {dangerMh.length > 0 && (
@@ -159,6 +180,7 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
         )}
 
         <main>{children}</main>
+        <VisitPopups visits={s?.visits ?? null} />
 
       </div>
     </div>
