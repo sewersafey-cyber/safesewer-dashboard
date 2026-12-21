@@ -114,13 +114,15 @@ export default function Workers() {
       {!list.data ? <Loading error={list.error} /> : (
         <div className="card">
           <div className="table-wrap"><table>
-            <thead><tr><th>Cleaner</th><th>Phone (sign-in)</th><th>Language</th><th>Supervisor</th><th>Test SMS</th><th></th></tr></thead>
+            <thead><tr><th>Cleaner</th><th>Account</th><th>Phone (sign-in)</th><th>Language</th><th>Supervisor</th><th>Test SMS</th><th></th></tr></thead>
             <tbody>{workers.map((w: any) => {
               const t = tests[w.id];
               const demo = DEMO.includes(w.phone);
               return (
                 <tr key={w.id}>
                   <td><b>{w.name}</b><br /><span className="small muted">{w.id}</span></td>
+                  <td>{w.active === false ? <Chip s="danger" label="Blocked" /> : <Chip s="no_alert" label="Active" />}
+                    <br /><span className="small muted">{w.source === "self_signup" ? "Signed up in app" : "Added by admin"}{w.created_at ? ` · ${new Date(w.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}` : ""}</span></td>
                   <td style={{ whiteSpace: "nowrap" }}>{w.phone}{demo && <><br /><Chip s="warning" label="Demo number: change it" /></>}</td>
                   <td>{LANG[w.lang] || w.lang}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{w.supervisor_phone || "-"}</td>
@@ -134,7 +136,11 @@ export default function Workers() {
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <button className="btn small ghost" onClick={() => { setErr(null); setForm({ id: w.id, name: w.name, phone: w.phone, pin: "", lang: w.lang || "mr", supervisor_phone: w.supervisor_phone || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>{" "}
-                    <a className="btn small ghost" href={`tel:${w.phone}`}><Icon name="phone" size={14} />Call</a>
+                    <a className="btn small ghost" href={`tel:${w.phone}`}><Icon name="phone" size={14} />Call</a>{" "}
+                    <button className={"btn small" + (w.active === false ? " ghost" : " danger")} onClick={async () => {
+                      await api.patch(`/workers/${encodeURIComponent(w.id)}`, { active: w.active === false });
+                      toast(w.active === false ? `${w.id} unblocked` : `${w.id} blocked. They can no longer sign in.`); list.reload();
+                    }}>{w.active === false ? "Unblock" : "Block"}</button>
                   </td>
                 </tr>);
             })}</tbody>

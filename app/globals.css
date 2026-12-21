@@ -667,3 +667,8 @@ tr.row-offline td:first-child { box-shadow: inset 3px 0 0 var(--offline, #94A3B8
 .sms-card.off { border-left: 4px solid var(--warning); }
 .sms-card.ok { border-left: 4px solid var(--ok); }
 .sms-card code { font-size: 11px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }
+/* Database (live) page */
+.db-wrap { max-height: 70vh; overflow: auto; }
+.db-table th, .db-table td { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; white-space: nowrap; }
+.db-table tr.db-new td { background: var(--ok-bg); transition: background .4s; }
+.db-json { font-size: 10.5px; white-space: nowrap; }

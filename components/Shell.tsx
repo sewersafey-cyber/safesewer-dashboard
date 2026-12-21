@@ -7,7 +7,7 @@ import { isStaff } from "@/lib/auth";
 import { useApp, usePoll } from "./AppContext";
 import { alertText, fmtHM, fmtT } from "./ui";
 import Icon from "./Icon";
-import { VisitPopups, hm, minsLeft } from "./SiteVisits";
+import { SignupPopups, VisitPopups, hm, minsLeft } from "./SiteVisits";
 
 type NavItem = { href: string; label: string; icon: string };
 const NAV: [string, NavItem[]][] = [
@@ -29,6 +29,7 @@ const NAV: [string, NavItem[]][] = [
   ]],
   ["Records", [
     { href: "/reports/", label: "Reports & audit", icon: "report" },
+    { href: "/database/", label: "Database (live)", icon: "device" },
   ]],
 ];
 
@@ -66,10 +67,11 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
   const toggleSide = () => { const c = !collapsed; setCollapsed(c); localStorage.setItem("ss_side", c ? "collapsed" : "open"); };
 
   const status = usePoll(async (a) => {
-    const [open, em, visits] = await Promise.all([
+    const [open, em, visits, workers] = await Promise.all([
       a.get("/alerts?status=open"), a.get("/emergencies").catch(() => []), a.get("/site-visits?status=open").catch(() => null),
+      a.get("/workers").catch(() => null),
     ]);
-    return { open, em: (em || []).filter((e: any) => e.status === "open"), visits: visits as any[] | null, at: Date.now() };
+    return { open, em: (em || []).filter((e: any) => e.status === "open"), visits: visits as any[] | null, workers: workers as any[] | null, at: Date.now() };
   });
   const s = status.data;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/manholes/" && path.startsWith("/manhole/")));
@@ -182,6 +184,7 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
 
         <main>{children}</main>
         <VisitPopups visits={s?.visits ?? null} />
+        <SignupPopups workers={s?.workers ?? null} onBlock={async (id) => { await api.patch(`/workers/${encodeURIComponent(id)}`, { active: false }); toast(`${id} blocked. They can no longer sign in.`); refresh(); }} />
 
       </div>
     </div>

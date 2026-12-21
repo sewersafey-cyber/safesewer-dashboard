@@ -174,3 +174,43 @@ export function Where({ v }: { v: any }) {
     </span>
   );
 }
+
+/** Pop-up when a cleaner signs up in the app, with Call and Block. */
+export function SignupPopups({ workers, onBlock }: { workers: any[] | null; onBlock: (id: string) => Promise<void> }) {
+  const seen = useRef<Set<string> | null>(null);
+  const [pops, setPops] = useState<any[]>([]);
+  useEffect(() => {
+    if (!workers) return;
+    if (!seen.current) {
+      // First load: only sign-ups from the last 2 minutes pop up.
+      seen.current = new Set(workers.filter((w) => !(w.created_at && Date.now() - Date.parse(w.created_at) < 120000)).map((w) => w.id));
+    }
+    const add = workers.filter((w) => !seen.current!.has(w.id) && w.source === "self_signup");
+    workers.forEach((w) => seen.current!.add(w.id));
+    if (!add.length) return;
+    beep("info");
+    setPops((x) => [...add, ...x].slice(0, 3));
+  }, [workers]);
+  if (!pops.length) return null;
+  const close = (id: string) => setPops((x) => x.filter((p) => p.id !== id));
+  return (
+    <div className="visit-pops" style={{ bottom: "auto", top: 70 }} aria-live="polite">
+      {pops.map((w) => (
+        <div key={w.id} className="visit-pop" role="status">
+          <div className="vp-head"><Icon name="users" size={16} /><b>New cleaner signed up</b><span className="spacer" />
+            <button className="icon-btn" aria-label="Close" onClick={() => close(w.id)}>×</button></div>
+          <div className="vp-body">
+            <div><b>{w.name}</b> <span className="muted">({w.id})</span></div>
+            <div>{w.phone} · {hm(w.created_at)}</div>
+            <div className="small muted">Signed up in the app. Block it if you don&apos;t know this person.</div>
+          </div>
+          <div className="vp-foot">
+            <a className="btn small" href={`tel:${w.phone}`}><Icon name="phone" size={14} />Call</a>
+            <button className="btn small danger" onClick={async () => { await onBlock(w.id); close(w.id); }}>Block</button>
+            <Link className="btn small ghost" href="/workers/">Cleaners</Link>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
