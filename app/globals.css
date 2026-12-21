@@ -659,3 +659,11 @@ tr.row-offline td:first-child { box-shadow: inset 3px 0 0 var(--offline, #94A3B8
 @keyframes vp-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 .c-badge { background: var(--teal-100); color: var(--teal-700); border-radius: 99px; padding: 0 8px; font-size: 12px; font-weight: 700; }
 .banner a.btn { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+/* Cleaners page */
+.wk-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.wk-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted, #5C6878); }
+.wk-form .pk-input { width: 100%; font-weight: 500; color: var(--ink); }
+.wk-form .bad { color: var(--danger); font-weight: 600; }
+.sms-card.off { border-left: 4px solid var(--warning); }
+.sms-card.ok { border-left: 4px solid var(--ok); }
+.sms-card code { font-size: 11px; background: var(--hover); padding: 1px 4px; border-radius: 4px; }

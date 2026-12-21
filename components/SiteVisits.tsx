@@ -114,7 +114,7 @@ export function OnSiteNow({ visits }: { visits: any[] | null }) {
       <div className="card-head"><Icon name="users" size={18} /><h2>On site now</h2><span className="c-badge">{open.length}</span>
         <span className="small muted">From QR check-ins in the cleaner app. Check-in is arrival only, not permission to enter.</span></div>
       {!visits ? <div className="small muted">Loading…</div> : open.length ? (
-        <div className="table-wrap"><table><thead><tr><th>Cleaner</th><th>Manhole</th><th>Checked in</th><th>Out by</th><th>Status</th><th>Manhole now</th><th></th></tr></thead>
+        <div className="table-wrap"><table><thead><tr><th>Cleaner</th><th>Manhole</th><th>Checked in</th><th>Out by</th><th>Status</th><th>Manhole now</th><th>Phone location</th><th></th></tr></thead>
           <tbody>{open.map((v) => {
             const left = minsLeft(v);
             return (
@@ -126,6 +126,7 @@ export function OnSiteNow({ visits }: { visits: any[] | null }) {
                   {left == null ? "" : left < 0 ? `${-left} min late` : `${left} min left`}</span></td>
                 <td><VisitStatus v={v} /></td>
                 <td><MhState m={v.manhole} /></td>
+                <td><Where v={v} /></td>
                 <td>{v.worker_phone && <a className={"btn small" + (v.status === "overdue" ? " danger" : " ghost")} href={`tel:${v.worker_phone}`}><Icon name="phone" size={14} />Call</a>}</td>
               </tr>);
           })}</tbody></table></div>
@@ -154,5 +155,22 @@ export function VisitLog({ visits }: { visits: any[] | null }) {
             </tr>))}</tbody></table></div>
       ) : <div className="small muted">No visits yet.</div>}
     </div>
+  );
+}
+
+/** Where the cleaner's phone last was, with how exact it is. GPS often fails at a manhole. */
+export function Where({ v }: { v: any }) {
+  const lat = v.last_lat ?? v.checkin_lat, lon = v.last_lon ?? v.checkin_lon;
+  if (lat == null || lon == null) return <span className="small muted">No phone location<br />(scanned QR = at {v.manhole_id})</span>;
+  const acc = v.last_accuracy_m;
+  const at = v.last_location_at || v.checkin_at;
+  const mins = at ? Math.round((Date.now() - Date.parse(at)) / 60000) : null;
+  const url = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
+  return (
+    <span className="small" style={{ whiteSpace: "nowrap" }}>
+      <a href={url} target="_blank" rel="noopener noreferrer">Map</a>
+      {acc != null && <> · {acc > 100 ? `about ${acc >= 1000 ? (acc / 1000).toFixed(1) + " km" : Math.round(acc) + " m"}` : `±${Math.round(acc)} m`}</>}
+      <br /><span className="muted">{mins == null ? "" : mins < 1 ? "just now" : `${mins} min ago`}{v.distance_m != null ? ` · ${Math.round(v.distance_m)} m from manhole` : ""}</span>
+    </span>
   );
 }
