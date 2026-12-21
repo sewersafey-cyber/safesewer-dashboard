@@ -96,6 +96,7 @@ export function VisitPopups({ visits }: { visits: any[] | null }) {
             </div>
             <div className="vp-foot">
               {v.worker_phone && <a className="btn small" href={`tel:${v.worker_phone}`}><Icon name="phone" size={14} />Call {v.worker_name?.split(" ")[0] || "cleaner"}</a>}
+              <Wa phone={v.worker_phone} text={`SafeSewer: ${v.manhole_id}`} />
               <Link className="btn small ghost" href="/tasks/#onsite">On site now</Link>
             </div>
           </div>
@@ -127,7 +128,7 @@ export function OnSiteNow({ visits }: { visits: any[] | null }) {
                 <td><VisitStatus v={v} /></td>
                 <td><MhState m={v.manhole} /></td>
                 <td><Where v={v} /></td>
-                <td>{v.worker_phone && <a className={"btn small" + (v.status === "overdue" ? " danger" : " ghost")} href={`tel:${v.worker_phone}`}><Icon name="phone" size={14} />Call</a>}</td>
+                <td>{v.worker_phone && <a className={"btn small" + (v.status === "overdue" ? " danger" : " ghost")} href={`tel:${v.worker_phone}`}><Icon name="phone" size={14} />Call</a>}{" "}<Wa phone={v.worker_phone} text={`SafeSewer: ${v.manhole_id}`} /></td>
               </tr>);
           })}</tbody></table></div>
       ) : <div className="sos-clear"><Icon name="check" size={18} /><span><b>Nobody checked in right now.</b> When a cleaner scans a manhole QR, they appear here and a pop-up shows on every page.</span></div>}
@@ -206,6 +207,7 @@ export function SignupPopups({ workers, onBlock }: { workers: any[] | null; onBl
           </div>
           <div className="vp-foot">
             <a className="btn small" href={`tel:${w.phone}`}><Icon name="phone" size={14} />Call</a>
+            <Wa phone={w.phone} />
             <button className="btn small danger" onClick={async () => { await onBlock(w.id); close(w.id); }}>Block</button>
             <Link className="btn small ghost" href="/workers/">Cleaners</Link>
           </div>
@@ -213,4 +215,13 @@ export function SignupPopups({ workers, onBlock }: { workers: any[] | null; onBl
       ))}
     </div>
   );
+}
+
+/** WhatsApp chat / call from the laptop (WhatsApp Web or the WhatsApp desktop app). */
+export function Wa({ phone, text, small = true }: { phone?: string | null; text?: string; small?: boolean }) {
+  if (!phone) return null;
+  const d = phone.replace(/\D/g, "");
+  const num = d.length === 10 ? "91" + d : d;
+  const url = `https://wa.me/${num}${text ? "?text=" + encodeURIComponent(text) : ""}`;
+  return <a className={"btn ghost wa" + (small ? " small" : "")} href={url} target="_blank" rel="noopener noreferrer" title="Open WhatsApp on this laptop"><Icon name="sms" size={14} />WhatsApp</a>;
 }

@@ -672,3 +672,4 @@ tr.row-offline td:first-child { box-shadow: inset 3px 0 0 var(--offline, #94A3B8
 .db-table th, .db-table td { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; white-space: nowrap; }
 .db-table tr.db-new td { background: var(--ok-bg); transition: background .4s; }
 .db-json { font-size: 10.5px; white-space: nowrap; }
+.btn.wa { color: #128C4A; }

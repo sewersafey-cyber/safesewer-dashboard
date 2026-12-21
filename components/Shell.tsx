@@ -7,7 +7,7 @@ import { isStaff } from "@/lib/auth";
 import { useApp, usePoll } from "./AppContext";
 import { alertText, fmtHM, fmtT } from "./ui";
 import Icon from "./Icon";
-import { SignupPopups, VisitPopups, hm, minsLeft } from "./SiteVisits";
+import { SignupPopups, VisitPopups, Wa, hm, minsLeft } from "./SiteVisits";
 
 type NavItem = { href: string; label: string; icon: string };
 const NAV: [string, NavItem[]][] = [
@@ -150,6 +150,7 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
             <Icon name="sos" size={16} />
             <span className="grow">SOS from {sos.worker_name || sos.worker_id} ({sos.worker_id}) at {sos.manhole_id || "unknown manhole"} · {fmtT(sos.ts)}. Call now.</span>
             {sos.worker_phone && <a className="btn small" href={`tel:${sos.worker_phone}`}><Icon name="phone" size={14} />Call</a>}
+            <Wa phone={sos.worker_phone} text="SafeSewer SOS: are you OK? Reply now." />
             {sosMap && <a href={sosMap} target="_blank" rel="noopener noreferrer">Open location</a>}
             {sos.manhole_id && <Link href={`/manhole/?id=${encodeURIComponent(sos.manhole_id)}`}>Manhole</Link>}
             <button className="btn small" onClick={() => resolve(sos.id)}>Mark handled</button>
@@ -164,6 +165,7 @@ function LoggedIn({ children, path }: { children: React.ReactNode; path: string 
               {overdue.length > 1 ? ` (+${overdue.length - 1} more)` : ""}. Call now.
             </span>
             {overdue[0].worker_phone && <a className="btn small" href={`tel:${overdue[0].worker_phone}`}><Icon name="phone" size={14} />Call</a>}
+            <Wa phone={overdue[0].worker_phone} text="SafeSewer: you have not tapped I\'M OUT. Are you OK?" />
             <Link href="/tasks/#onsite">On site now</Link>
           </div>
         )}

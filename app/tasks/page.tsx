@@ -5,7 +5,7 @@ import { useApp, usePoll } from "@/components/AppContext";
 import { Chip, SimTag, fmtT, ago, Loading, Empty, PageHead, TASK_TYPES, mhHref, SAFETY } from "@/components/ui";
 import Icon from "@/components/Icon";
 import { HOUR } from "@/lib/helpers";
-import { OnSiteNow, VisitLog } from "@/components/SiteVisits";
+import { OnSiteNow, VisitLog, Wa } from "@/components/SiteVisits";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", mr: "Marathi" };
 const localInput = (ms: number) => { const d = new Date(ms); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -158,6 +158,7 @@ export default function Tasks() {
                   <span className="wk-who"><b>{w.name}</b><span className="small muted">{w.id} · {LANG[w.lang] || w.lang}</span></span>
                   {open.length ? <Chip s="info" label={`${open.length} open task${open.length > 1 ? "s" : ""}`} /> : <Chip s="no_alert" label="Free" />}
                   <a className="btn small ghost" href={`tel:${w.phone}`} title={w.phone}><Icon name="phone" size={14} />Call</a>
+                  <Wa phone={w.phone} />
                 </div>);
             })}</div>
           ) : <Empty text="Worker list not available." />}
